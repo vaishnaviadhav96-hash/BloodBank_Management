@@ -1,0 +1,228 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { Mail, Lock, Eye, EyeOff, ArrowLeft, ShieldCheck } from "lucide-react";
+import { AuthSplitIllustration } from "@/components/BloodIllustration";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Alert } from "@/components/ui/Alert";
+import { validateEmail } from "@/lib/utils";
+
+export default function LoginPage() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [statusMessage, setStatusMessage] = useState<{
+    type: "info" | "warning" | "success";
+    text: string;
+  } | null>(null);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const nextErrors: { email?: string; password?: string } = {};
+
+    if (!validateEmail(email)) {
+      nextErrors.email = "Please enter a valid email address.";
+    }
+    if (password.trim().length < 6) {
+      nextErrors.password = "Password must be at least 6 characters.";
+    }
+
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
+    setIsSubmitting(true);
+    setStatusMessage(null);
+
+    setTimeout(() => {
+      setIsSubmitting(false);
+      setStatusMessage({
+        type: "info",
+        text: "Validation passed. Backend authentication is not connected in this frontend UI build — use the Dashboards menu or links below to preview role portals.",
+      });
+    }, 500);
+  };
+
+  return (
+    <div className="grid min-h-screen grid-cols-1 lg:grid-cols-12 bg-[#F8FAFC]">
+      {/* Left Split Screen: Healthcare Branding & Quote */}
+      <div className="relative flex flex-col justify-between bg-[#C62828] p-8 text-white lg:col-span-6 lg:p-14">
+        <div>
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-sm font-medium text-red-100 hover:text-white transition-colors"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to Home
+          </Link>
+          <div className="mt-10 flex items-center gap-3">
+            <Image
+              src="/images/vitaldrop-logo.jpg"
+              alt="VitalDrop AI Logo"
+              width={44}
+              height={44}
+              className="h-11 w-11 rounded-xl object-cover shadow-sm"
+            />
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight">VitalDrop AI</h1>
+              <p className="text-xs uppercase tracking-wider text-red-100">
+                Emergency Blood Availability Network
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="my-10 flex flex-col items-start gap-8">
+          <AuthSplitIllustration />
+          <div className="max-w-md">
+            <blockquote className="text-xl font-semibold leading-snug sm:text-2xl">
+              &ldquo;The blood you donate gives someone another chance at life. One unit can
+              save up to three lives.&rdquo;
+            </blockquote>
+            <p className="mt-3 text-sm text-red-100">
+              Connecting verified donors, hospitals, and blood banks with AI-assisted
+              demand forecasting.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs text-red-100">
+          <ShieldCheck className="h-4 w-4" />
+          <span>Healthcare-grade UI • Final-Year Computer Engineering Project</span>
+        </div>
+      </div>
+
+      {/* Right Split Screen: Login Form */}
+      <div className="flex items-center justify-center p-6 sm:p-10 lg:col-span-6 lg:p-16">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-8 shadow-sm">
+          <div>
+            <h2 className="text-2xl font-bold text-[#1E293B]">Welcome back</h2>
+            <p className="mt-1.5 text-sm text-slate-500">
+              Sign in to access your donor, hospital, or blood bank portal.
+            </p>
+          </div>
+
+          {statusMessage && (
+            <Alert
+              variant={statusMessage.type}
+              description={statusMessage.text}
+              className="mt-5"
+              onDismiss={() => setStatusMessage(null)}
+            />
+          )}
+
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+            <Input
+              label="Email Address"
+              type="email"
+              name="email"
+              placeholder="you@hospital.org"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              error={errors.email}
+              leftIcon={<Mail className="h-4 w-4" />}
+              required
+            />
+
+            <Input
+              label="Password"
+              type={showPassword ? "text" : "password"}
+              name="password"
+              placeholder="Enter your password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              error={errors.password}
+              leftIcon={<Lock className="h-4 w-4" />}
+              rightElement={
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              }
+              required
+            />
+
+            <div className="flex items-center justify-between pt-1">
+              <label className="flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-[#C62828] focus:ring-[#C62828]"
+                />
+                Remember me
+              </label>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setStatusMessage({
+                    type: "info",
+                    text: "Password recovery will be available once backend authentication is connected.",
+                  })
+                }
+                className="text-sm font-medium text-[#C62828] hover:underline cursor-pointer"
+              >
+                Forgot password?
+              </button>
+            </div>
+
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              className="w-full mt-2"
+              isLoading={isSubmitting}
+            >
+              Login to Portal
+            </Button>
+          </form>
+
+          <p className="mt-6 text-center text-sm text-slate-600">
+            Don&apos;t have an account?{" "}
+            <Link href="/register" className="font-semibold text-[#C62828] hover:underline">
+              Register now
+            </Link>
+          </p>
+
+          {/* Direct Portal Preview Links */}
+          <div className="mt-6 border-t border-slate-100 pt-5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 text-center">
+              Preview Dashboards
+            </p>
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              <Link href="/dashboard" className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
+                User
+              </Link>
+              <Link href="/donor" className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
+                Donor
+              </Link>
+              <Link href="/blood-bank" className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
+                Blood Bank
+              </Link>
+              <Link href="/admin" className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
+                Admin
+              </Link>
+              <Link href="/ai-prediction" className="rounded-lg bg-red-50 px-2.5 py-1 text-xs font-medium text-[#C62828] hover:bg-red-100">
+                AI Prediction
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
