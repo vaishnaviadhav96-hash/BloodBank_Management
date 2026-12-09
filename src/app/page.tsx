@@ -916,23 +916,28 @@ export default function HomePage() {
                   name: "Shinde Omkar",
                   image: "/team/member4.jpg",
                 },
-              ].map((member) => (
+              ].map((member, idx) => (
                 <Card
                   key={member.name}
                   hoverable
-                  className="group border-rose-100/90 bg-white text-center shadow-md shadow-rose-100/40 transition-all duration-300 hover:-translate-y-1.5 hover:border-[#C62828]/40 hover:shadow-xl"
+                  style={{ animationDelay: `${idx * 0.35}s` }}
+                  className="animate-float-slow group border-rose-100/90 bg-white text-center shadow-md shadow-rose-100/40 transition-all duration-300 hover:-translate-y-2 hover:border-[#C62828]/40 hover:shadow-xl"
                 >
                   <CardContent className="flex flex-col items-center p-6">
-                    <div className="relative h-28 w-28 overflow-hidden rounded-full border-4 border-rose-100 shadow-sm transition-all duration-300 group-hover:border-[#C62828]/60 group-hover:scale-105">
-                      <Image
-                        src={member.image}
-                        alt=""
-                        fill
-                        sizes="112px"
-                        className="object-cover object-top"
-                      />
+                    <div className="relative flex h-28 w-28 items-center justify-center">
+                      <span className="animate-spin-slow pointer-events-none absolute -inset-1.5 rounded-full border border-dashed border-rose-300 opacity-60 transition-opacity duration-300 group-hover:border-[#C62828] group-hover:opacity-100" />
+                      <span className="pointer-events-none absolute inset-0 rounded-full bg-rose-300/30 opacity-0 group-hover:animate-ping group-hover:opacity-100" />
+                      <div className="relative h-28 w-28 overflow-hidden rounded-full border-4 border-rose-100 shadow-sm transition-all duration-300 group-hover:border-[#C62828]/70 group-hover:scale-105">
+                        <Image
+                          src={member.image}
+                          alt=""
+                          fill
+                          sizes="112px"
+                          className="object-cover object-top"
+                        />
+                      </div>
                     </div>
-                    <h3 className="mt-5 text-lg font-bold text-[#1E293B] transition-colors group-hover:text-[#C62828]">
+                    <h3 className="mt-5 text-lg font-bold text-[#1E293B] transition-colors duration-300 group-hover:text-[#C62828]">
                       {member.name}
                     </h3>
                   </CardContent>
