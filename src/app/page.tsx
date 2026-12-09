@@ -902,7 +902,7 @@ export default function HomePage() {
               {[
                 {
                   name: "Adhav Vaishnavi",
-                  image: "/team/member1.jpg",
+                  image: "/team/member1-v2.jpg",
                 },
                 {
                   name: "Birari Vishal",
