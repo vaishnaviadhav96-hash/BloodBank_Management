@@ -3,8 +3,6 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   allowedDevOrigins: ["192.168.193.1"],
-  cacheComponents: true,
-  partialPrefetching: true,
   experimental: {
     turbopackPluginRuntimeStrategy: "workerThreads",
   },
