@@ -929,7 +929,7 @@ export default function HomePage() {
                         alt=""
                         fill
                         sizes="112px"
-                        className="object-cover"
+                        className="object-cover object-top"
                       />
                     </div>
                     <h3 className="mt-5 text-lg font-bold text-[#1E293B] transition-colors group-hover:text-[#C62828]">
