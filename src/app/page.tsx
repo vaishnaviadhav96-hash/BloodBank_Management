@@ -912,7 +912,7 @@ export default function HomePage() {
                 },
                 {
                   name: "Gundgal Pratiksha",
-                  role: "UI/UX Developer",
+                  role: "SQL Developer",
                   image: "/team/member3.jpg",
                 },
                 {
