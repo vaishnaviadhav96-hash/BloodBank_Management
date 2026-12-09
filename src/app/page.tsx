@@ -902,18 +902,22 @@ export default function HomePage() {
               {[
                 {
                   name: "Adhav Vaishnavi",
+                  role: "UI/UX Developer",
                   image: "/team/member1-v2.jpg",
                 },
                 {
                   name: "Birari Vishal",
+                  role: "Backend Developer",
                   image: "/team/member2.jpg",
                 },
                 {
                   name: "Gundgal Pratiksha",
+                  role: "UI/UX Developer",
                   image: "/team/member3.jpg",
                 },
                 {
                   name: "Shinde Omkar",
+                  role: "Backend Developer",
                   image: "/team/member4.jpg",
                 },
               ].map((member, idx) => (
@@ -940,6 +944,9 @@ export default function HomePage() {
                     <h3 className="mt-5 text-lg font-bold text-[#1E293B] transition-colors duration-300 group-hover:text-[#C62828]">
                       {member.name}
                     </h3>
+                    <p className="mt-1 text-sm font-medium text-slate-500">
+                      {member.role}
+                    </p>
                   </CardContent>
                 </Card>
               ))}
