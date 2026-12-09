@@ -22,6 +22,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { HeroBloodIllustration } from "@/components/BloodIllustration";
 import { EmergencyStripForm } from "@/components/EmergencyStripForm";
+import { TeamSection } from "@/components/TeamSection";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -882,77 +883,7 @@ export default function HomePage() {
         </section>
 
         {/* Meet Our Team */}
-        <section className="relative overflow-hidden border-t border-rose-100/70 bg-white py-20">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-2xl text-center">
-              <span className="inline-flex items-center gap-2 rounded-full border border-rose-200/80 bg-rose-50 px-4 py-1.5 text-xs font-semibold text-[#C62828] shadow-xs">
-                <HeartHandshake className="h-3.5 w-3.5" />
-                Project Team
-              </span>
-              <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-[#1E293B] sm:text-4xl">
-                Meet <span className="text-[#C62828]">Our Team</span>
-              </h2>
-              <p className="mt-3 text-base text-slate-600">
-                The Computer Engineering team behind VitalDrop AI.
-              </p>
-              <div className="mx-auto mt-4 h-1 w-12 rounded-full bg-[#C62828]" />
-            </div>
-
-            <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
-              {[
-                {
-                  name: "Adhav Vaishnavi",
-                  role: "UI/UX Developer",
-                  image: "/team/member1-v2.jpg",
-                },
-                {
-                  name: "Birari Vishal",
-                  role: "Backend Developer",
-                  image: "/team/member2.jpg",
-                },
-                {
-                  name: "Gundgal Pratiksha",
-                  role: "SQL Developer",
-                  image: "/team/member3.jpg",
-                },
-                {
-                  name: "Shinde Omkar",
-                  role: "Backend Developer",
-                  image: "/team/member4.jpg",
-                },
-              ].map((member, idx) => (
-                <Card
-                  key={member.name}
-                  hoverable
-                  style={{ animationDelay: `${idx * 0.35}s` }}
-                  className="animate-float-slow group border-rose-100/90 bg-white text-center shadow-md shadow-rose-100/40 transition-all duration-300 hover:-translate-y-2 hover:border-[#C62828]/40 hover:shadow-xl"
-                >
-                  <CardContent className="flex flex-col items-center p-6">
-                    <div className="relative flex h-28 w-28 items-center justify-center">
-                      <span className="animate-spin-slow pointer-events-none absolute -inset-1.5 rounded-full border border-dashed border-rose-300 opacity-60 transition-opacity duration-300 group-hover:border-[#C62828] group-hover:opacity-100" />
-                      <span className="pointer-events-none absolute inset-0 rounded-full bg-rose-300/30 opacity-0 group-hover:animate-ping group-hover:opacity-100" />
-                      <div className="relative h-28 w-28 overflow-hidden rounded-full border-4 border-rose-100 shadow-sm transition-all duration-300 group-hover:border-[#C62828]/70 group-hover:scale-105">
-                        <Image
-                          src={member.image}
-                          alt=""
-                          fill
-                          sizes="112px"
-                          className="object-cover object-top"
-                        />
-                      </div>
-                    </div>
-                    <h3 className="mt-5 text-lg font-bold text-[#1E293B] transition-colors duration-300 group-hover:text-[#C62828]">
-                      {member.name}
-                    </h3>
-                    <p className="mt-1 text-sm font-medium text-slate-500">
-                      {member.role}
-                    </p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </div>
-        </section>
+        <TeamSection />
       </main>
 
       <Footer />
