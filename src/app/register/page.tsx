@@ -14,6 +14,9 @@ import {
   ShieldPlus,
   Droplet,
   CheckCircle2,
+  Upload,
+  FileText,
+  X,
 } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
@@ -63,6 +66,7 @@ function RegisterFormContent() {
     preferredBloodBank: "",
     hospitalName: "",
     hospitalLicenseId: "",
+    hospitalLicenceNumber: "",
     bloodBankName: "",
     bloodBankLicenseNo: "",
     storageCapacity: "",
@@ -70,6 +74,9 @@ function RegisterFormContent() {
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [licenceFile, setLicenceFile] = useState<File | null>(null);
+  const [licencePreviewUrl, setLicencePreviewUrl] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
@@ -100,6 +107,12 @@ function RegisterFormContent() {
     if (role === "hospital") {
       if (!formData.hospitalName.trim()) nextErrors.hospitalName = "Hospital name is required.";
       if (!formData.hospitalLicenseId.trim()) nextErrors.hospitalLicenseId = "Registration ID is required.";
+      if (!formData.hospitalLicenceNumber.trim()) {
+        nextErrors.hospitalLicenceNumber = "Hospital licence number is required.";
+      }
+      if (!licenceFile) {
+        nextErrors.licenceFile = "Please upload a valid hospital licence document.";
+      }
     }
     if (role === "blood_bank") {
       if (!formData.bloodBankName.trim()) nextErrors.bloodBankName = "Blood bank name is required.";
@@ -368,25 +381,218 @@ function RegisterFormContent() {
                 )}
 
                 {role === "hospital" && (
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <Input
-                      label="Hospital Name"
-                      name="hospitalName"
-                      placeholder="e.g., Metro Trauma Center"
-                      value={formData.hospitalName}
-                      onChange={(e) => updateField("hospitalName", e.target.value)}
-                      error={errors.hospitalName}
-                      required
-                    />
-                    <Input
-                      label="Hospital Registration / License ID"
-                      name="hospitalLicenseId"
-                      placeholder="e.g., HOSP-MH-4421"
-                      value={formData.hospitalLicenseId}
-                      onChange={(e) => updateField("hospitalLicenseId", e.target.value)}
-                      error={errors.hospitalLicenseId}
-                      required
-                    />
+                  <div className="space-y-5">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <Input
+                        label="Hospital Name"
+                        name="hospitalName"
+                        placeholder="e.g., Metro Trauma Center"
+                        value={formData.hospitalName}
+                        onChange={(e) => updateField("hospitalName", e.target.value)}
+                        error={errors.hospitalName}
+                        required
+                      />
+                      <Input
+                        label="Hospital Registration / License ID"
+                        name="hospitalLicenseId"
+                        placeholder="e.g., HOSP-MH-4421"
+                        value={formData.hospitalLicenseId}
+                        onChange={(e) => updateField("hospitalLicenseId", e.target.value)}
+                        error={errors.hospitalLicenseId}
+                        required
+                      />
+                    </div>
+
+                    {/* Hospital Licence Verification */}
+                    <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
+                      <div>
+                        <h4 className="text-sm font-semibold text-[#1E293B]">
+                          Hospital Licence Verification
+                        </h4>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          Upload a clear and valid hospital registration or licence document for verification.
+                        </p>
+                      </div>
+
+                      <Input
+                        label="Hospital Licence Number"
+                        name="hospitalLicenceNumber"
+                        placeholder="e.g., LIC-MH-2026-8841"
+                        value={formData.hospitalLicenceNumber}
+                        onChange={(e) => updateField("hospitalLicenceNumber", e.target.value)}
+                        error={errors.hospitalLicenceNumber}
+                        required
+                      />
+
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-[#1E293B]">
+                          Upload Hospital Licence Document <span className="text-[#C62828]">*</span>
+                        </label>
+
+                        {!licenceFile ? (
+                          <label
+                            onDragOver={(e) => {
+                              e.preventDefault();
+                              setIsDragging(true);
+                            }}
+                            onDragLeave={() => setIsDragging(false)}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              setIsDragging(false);
+                              const file = e.dataTransfer.files?.[0];
+                              if (!file) return;
+                              const allowed = ["image/jpeg", "image/jpg", "image/png", "application/pdf"];
+                              if (!allowed.includes(file.type)) {
+                                setErrors((prev) => ({
+                                  ...prev,
+                                  licenceFile: "Unsupported format. Please upload JPG, JPEG, PNG, or PDF.",
+                                }));
+                                return;
+                              }
+                              if (file.size > 5 * 1024 * 1024) {
+                                setErrors((prev) => ({
+                                  ...prev,
+                                  licenceFile: "File size exceeds 5 MB limit.",
+                                }));
+                                return;
+                              }
+                              setErrors((prev) => {
+                                const copy = { ...prev };
+                                delete copy.licenceFile;
+                                return copy;
+                              });
+                              setLicenceFile(file);
+                              if (file.type.startsWith("image/")) {
+                                setLicencePreviewUrl(URL.createObjectURL(file));
+                              } else {
+                                setLicencePreviewUrl(null);
+                              }
+                            }}
+                            className={cn(
+                              "flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors",
+                              isDragging
+                                ? "border-[#C62828] bg-red-50/50"
+                                : "border-slate-300 bg-[#F8FAFC] hover:border-[#C62828]/60 hover:bg-red-50/20",
+                              errors.licenceFile ? "border-[#DC2626]" : ""
+                            )}
+                          >
+                            <Upload className="h-7 w-7 text-[#C62828]" />
+                            <p className="mt-2 text-sm font-medium text-[#1E293B]">
+                              Drag &amp; drop your licence document here, or{" "}
+                              <span className="text-[#C62828] underline">browse</span>
+                            </p>
+                            <p className="mt-1 text-xs text-slate-500">
+                              Supported formats: JPG, JPEG, PNG, PDF (Max 5 MB)
+                            </p>
+                            <input
+                              type="file"
+                              accept=".jpg,.jpeg,.png,.pdf"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                const allowed = ["image/jpeg", "image/jpg", "image/png", "application/pdf"];
+                                if (!allowed.includes(file.type)) {
+                                  setErrors((prev) => ({
+                                    ...prev,
+                                    licenceFile: "Unsupported format. Please upload JPG, JPEG, PNG, or PDF.",
+                                  }));
+                                  return;
+                                }
+                                if (file.size > 5 * 1024 * 1024) {
+                                  setErrors((prev) => ({
+                                    ...prev,
+                                    licenceFile: "File size exceeds 5 MB limit.",
+                                  }));
+                                  return;
+                                }
+                                setErrors((prev) => {
+                                  const copy = { ...prev };
+                                  delete copy.licenceFile;
+                                  return copy;
+                                });
+                                setLicenceFile(file);
+                                if (file.type.startsWith("image/")) {
+                                  setLicencePreviewUrl(URL.createObjectURL(file));
+                                } else {
+                                  setLicencePreviewUrl(null);
+                                }
+                              }}
+                            />
+                          </label>
+                        ) : (
+                          <div className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-4">
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-red-50 text-[#C62828]">
+                                  <FileText className="h-5 w-5" />
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-semibold text-[#1E293B]">
+                                    {licenceFile.name}
+                                  </p>
+                                  <p className="text-xs text-slate-500">
+                                    {(licenceFile.size / (1024 * 1024)).toFixed(2)} MB
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <label className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-[#1E293B] hover:bg-slate-50">
+                                  Replace
+                                  <input
+                                    type="file"
+                                    accept=".jpg,.jpeg,.png,.pdf"
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      const file = e.target.files?.[0];
+                                      if (!file) return;
+                                      if (file.size > 5 * 1024 * 1024) {
+                                        setErrors((prev) => ({
+                                          ...prev,
+                                          licenceFile: "File size exceeds 5 MB limit.",
+                                        }));
+                                        return;
+                                      }
+                                      setLicenceFile(file);
+                                      if (file.type.startsWith("image/")) {
+                                        setLicencePreviewUrl(URL.createObjectURL(file));
+                                      } else {
+                                        setLicencePreviewUrl(null);
+                                      }
+                                    }}
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setLicenceFile(null);
+                                    setLicencePreviewUrl(null);
+                                  }}
+                                  className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-[#DC2626] cursor-pointer"
+                                  aria-label="Remove document"
+                                >
+                                  <X className="h-4 w-4" />
+                                </button>
+                              </div>
+                            </div>
+                            {licencePreviewUrl && (
+                              <div className="mt-3 overflow-hidden rounded-lg border border-slate-200 bg-white p-2">
+                                <img
+                                  src={licencePreviewUrl}
+                                  alt="Hospital licence preview"
+                                  className="max-h-44 w-full object-contain rounded"
+                                />
+                              </div>
+                            )}
+                          </div>
+                        )}
+                        {errors.licenceFile && (
+                          <p className="mt-1.5 text-xs font-medium text-[#DC2626]">
+                            {errors.licenceFile}
+                          </p>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 )}
 
