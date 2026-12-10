@@ -27,8 +27,7 @@ interface DashboardShellProps {
 }
 
 const sidebarItems = [
-  { label: "User Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Donor Portal", href: "/donor", icon: HeartHandshake },
+  { label: "Hospital Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Blood Bank Inventory", href: "/blood-bank", icon: Building2 },
   { label: "Admin Panel", href: "/admin", icon: ShieldCheck },
   { label: "AI Demand Prediction", href: "/ai-prediction", icon: BrainCircuit },

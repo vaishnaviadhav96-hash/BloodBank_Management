@@ -205,10 +205,7 @@ export default function LoginPage() {
             </p>
             <div className="mt-3 flex flex-wrap justify-center gap-2">
               <Link href="/dashboard" className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
-                User
-              </Link>
-              <Link href="/donor" className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
-                Donor
+                Hospital
               </Link>
               <Link href="/blood-bank" className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
                 Blood Bank
