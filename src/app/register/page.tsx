@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { BLOOD_GROUPS, cn, validateEmail, validatePhone } from "@/lib/utils";
+import { SAMPLE_BLOOD_BANKS } from "@/data/mockData";
 import { UserRole } from "@/types";
 
 const roleOptions: Array<{
@@ -58,6 +59,8 @@ function RegisterFormContent() {
     // Role-specific fields
     lastDonationDate: "",
     donorWeightKg: "",
+    preferredHospital: "",
+    preferredBloodBank: "",
     hospitalName: "",
     hospitalLicenseId: "",
     bloodBankName: "",
@@ -323,6 +326,31 @@ function RegisterFormContent() {
                       value={formData.donorWeightKg}
                       onChange={(e) => updateField("donorWeightKg", e.target.value)}
                       hint="Minimum 50 kg recommended for blood donation."
+                    />
+                    <Select
+                      label="Preferred Hospital"
+                      name="preferredHospital"
+                      placeholder="Select a hospital"
+                      value={formData.preferredHospital}
+                      onChange={(e) => updateField("preferredHospital", e.target.value)}
+                      options={[
+                        { label: "Civil Hospital, Nashik", value: "Civil Hospital, Nashik" },
+                        { label: "Wockhardt Hospital, Nashik", value: "Wockhardt Hospital, Nashik" },
+                        { label: "Apollo Hospital, Nashik", value: "Apollo Hospital, Nashik" },
+                        { label: "Sahyadri Super Speciality Hospital, Nashik", value: "Sahyadri Super Speciality Hospital, Nashik" },
+                        { label: "KIMS Manavta Hospital, Nashik", value: "KIMS Manavta Hospital, Nashik" },
+                      ]}
+                    />
+                    <Select
+                      label="Preferred Blood Bank"
+                      name="preferredBloodBank"
+                      placeholder="Select a blood bank"
+                      value={formData.preferredBloodBank}
+                      onChange={(e) => updateField("preferredBloodBank", e.target.value)}
+                      options={SAMPLE_BLOOD_BANKS.map((bank) => ({
+                        label: bank.name,
+                        value: bank.name,
+                      }))}
                     />
                   </div>
                 )}
