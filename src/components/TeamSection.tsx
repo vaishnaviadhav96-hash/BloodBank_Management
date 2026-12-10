@@ -105,7 +105,6 @@ export function TeamSection() {
         isOpen={selectedMember !== null}
         onClose={() => setSelectedMember(null)}
         title={selectedMember?.name || ""}
-        subtitle="VitalDrop AI — Final-Year Project Team"
       >
         {selectedMember && (
           <div className="flex flex-col items-center text-center">
