@@ -33,7 +33,6 @@ const roleOptions: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: "donor", label: "Donor", description: "Donate blood & track eligibility", icon: HeartHandshake },
-  { id: "patient", label: "Patient", description: "Search & request blood units", icon: User },
   { id: "hospital", label: "Hospital", description: "Submit urgent ER requests", icon: ShieldPlus },
   { id: "blood_bank", label: "Blood Bank", description: "Manage blood stock inventory", icon: Building2 },
 ];
@@ -128,7 +127,7 @@ function RegisterFormContent() {
           Create Your VitalDrop AI Account
         </h1>
         <p className="mt-2 text-sm text-slate-600">
-          Join the emergency blood availability network as a Donor, Patient, Hospital, or Blood Bank.
+          Join the emergency blood availability network as a Donor, Hospital, or Blood Bank.
         </p>
       </div>
 
@@ -167,7 +166,7 @@ function RegisterFormContent() {
               Additional verification fields adapt automatically based on your selected role.
             </CardDescription>
 
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
               {roleOptions.map((opt) => {
                 const Icon = opt.icon;
                 const active = role === opt.id;

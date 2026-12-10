@@ -67,11 +67,6 @@ export function Navbar() {
               Register
             </Button>
           </Link>
-          <Link href="/emergency-request">
-            <Button variant="primary" size="sm">
-              Emergency Request
-            </Button>
-          </Link>
         </div>
 
         {/* Mobile menu button */}
@@ -111,15 +106,6 @@ export function Navbar() {
                 </Button>
               </Link>
             </div>
-            <Link
-              href="/emergency-request"
-              onClick={() => setMobileOpen(false)}
-              className="pt-2"
-            >
-              <Button variant="primary" className="w-full" size="md">
-                Emergency Blood Request
-              </Button>
-            </Link>
           </div>
         </div>
       )}
