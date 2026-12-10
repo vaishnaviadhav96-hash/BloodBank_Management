@@ -43,9 +43,9 @@ export default function UserDashboardPage() {
 
   return (
     <DashboardShell
-      title="User Dashboard"
-      subtitle="Manage your blood requests, profile details, and emergency activity"
-      roleLabel="Patient / User Portal"
+      title="Hospital Dashboard"
+      subtitle="Manage hospital blood requests, ER requirements, and emergency activity"
+      roleLabel="Hospital Portal"
       headerAction={
         <Link href="/emergency-request">
           <Button variant="primary" size="sm">
@@ -62,7 +62,7 @@ export default function UserDashboardPage() {
             Welcome Back
           </span>
           <h2 className="mt-1 text-2xl font-bold text-[#1E293B]">
-            Hello, Rahul Mehta
+            Civil Hospital, Nashik
           </h2>
           <p className="mt-1 text-sm text-slate-500">
             Track your emergency blood requests and find verified blood banks nearby.
@@ -142,27 +142,27 @@ export default function UserDashboardPage() {
                 <User className="h-6 w-6" />
               </div>
               <div>
-                <p className="font-semibold text-[#1E293B]">Rahul Mehta</p>
-                <Badge variant="neutral">Patient / Requester</Badge>
+                <p className="font-semibold text-[#1E293B]">Civil Hospital, Nashik</p>
+                <Badge variant="success">Verified Hospital</Badge>
               </div>
             </div>
 
             <div className="space-y-3 border-t border-slate-100 pt-4 text-sm">
               <div className="flex items-center gap-2.5 text-slate-600">
                 <Droplet className="h-4 w-4 text-[#C62828]" />
-                <span>Blood Group: <strong className="text-[#1E293B]">B-</strong></span>
+                <span>License ID: <strong className="text-[#1E293B]">HOSP-MH-4421</strong></span>
               </div>
               <div className="flex items-center gap-2.5 text-slate-600">
                 <Mail className="h-4 w-4 text-slate-400" />
-                <span>rahul.m@demo.org</span>
+                <span>blooddesk@civilhospital-nashik.demo</span>
               </div>
               <div className="flex items-center gap-2.5 text-slate-600">
                 <Phone className="h-4 w-4 text-slate-400" />
-                <span>+91 98220 11450</span>
+                <span>+91 253 257 1122</span>
               </div>
               <div className="flex items-center gap-2.5 text-slate-600">
                 <MapPin className="h-4 w-4 text-slate-400" />
-                <span>Shivajinagar, Pune</span>
+                <span>Trimbak Road, Nashik</span>
               </div>
             </div>
           </CardContent>
