@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { Mail, Lock, Eye, EyeOff, ArrowLeft, ShieldCheck } from "lucide-react";
 import { AuthSplitIllustration } from "@/components/BloodIllustration";
 import { Button } from "@/components/ui/Button";
@@ -11,6 +12,7 @@ import { Alert } from "@/components/ui/Alert";
 import { validateEmail } from "@/lib/utils";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -41,11 +43,19 @@ export default function LoginPage() {
 
     setTimeout(() => {
       setIsSubmitting(false);
-      setStatusMessage({
-        type: "info",
-        text: "Validation passed. Backend authentication is not connected in this frontend UI build — use the Dashboards menu or links below to preview role portals.",
-      });
-    }, 500);
+      const lower = email.toLowerCase();
+      if (lower.includes("admin")) {
+        router.push("/admin-dashboard");
+      } else if (lower.includes("bank")) {
+        router.push("/blood-bank-dashboard");
+      } else if (lower.includes("donor")) {
+        router.push("/donor-dashboard");
+      } else if (lower.includes("user")) {
+        router.push("/user-dashboard");
+      } else {
+        router.push("/hospital-dashboard");
+      }
+    }, 450);
   };
 
   return (
@@ -204,13 +214,13 @@ export default function LoginPage() {
               Preview Dashboards
             </p>
             <div className="mt-3 flex flex-wrap justify-center gap-2">
-              <Link href="/dashboard" className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
+              <Link href="/hospital-dashboard" className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
                 Hospital
               </Link>
-              <Link href="/blood-bank" className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
+              <Link href="/blood-bank-dashboard" className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
                 Blood Bank
               </Link>
-              <Link href="/admin" className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
+              <Link href="/admin-dashboard" className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
                 Admin
               </Link>
               <Link href="/ai-prediction" className="rounded-lg bg-red-50 px-2.5 py-1 text-xs font-medium text-[#C62828] hover:bg-red-100">

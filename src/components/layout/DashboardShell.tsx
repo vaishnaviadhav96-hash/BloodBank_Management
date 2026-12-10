@@ -15,6 +15,7 @@ import {
   Home,
   Menu,
   X,
+  LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -27,9 +28,9 @@ interface DashboardShellProps {
 }
 
 const sidebarItems = [
-  { label: "Hospital Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Blood Bank Inventory", href: "/blood-bank", icon: Building2 },
-  { label: "Admin Panel", href: "/admin", icon: ShieldCheck },
+  { label: "Hospital Dashboard", href: "/hospital-dashboard", icon: LayoutDashboard },
+  { label: "Blood Bank Inventory", href: "/blood-bank-dashboard", icon: Building2 },
+  { label: "Admin Panel", href: "/admin-dashboard", icon: ShieldCheck },
   { label: "AI Demand Prediction", href: "/ai-prediction", icon: BrainCircuit },
 ];
 
@@ -122,11 +123,20 @@ export function DashboardShell({
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3.5">
-        <p className="text-xs font-semibold text-[#1E293B]">Demo Environment</p>
-        <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
-          Displaying sample demonstration records for UI evaluation.
-        </p>
+      <div className="space-y-3">
+        <Link
+          href="/login"
+          className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-[#C62828] transition-colors hover:bg-red-50"
+        >
+          <LogOut className="h-4 w-4" />
+          Logout
+        </Link>
+        <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3.5">
+          <p className="text-xs font-semibold text-[#1E293B]">Demo Environment</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+            Displaying sample demonstration records for UI evaluation.
+          </p>
+        </div>
       </div>
     </div>
   );
