@@ -625,7 +625,7 @@ export default function HomePage() {
                 Blood Bank Network
               </span>
               <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-[#1E293B] sm:text-4xl">
-                Featured <span className="text-[#C62828]">Blood Banks</span>
+                Nearest <span className="text-[#C62828]">Blood Banks</span>
               </h2>
               <p className="mt-3 text-base text-slate-600">
                 Connect with verified blood centres across the city.
