@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Alert } from "@/components/ui/Alert";
 import { validateEmail } from "@/lib/utils";
+import { getSupabaseClient } from "@/lib/supabase";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -24,7 +25,39 @@ export default function LoginPage() {
     text: string;
   } | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    const checkSession = async () => {
+      try {
+        const supabase = getSupabaseClient();
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session?.user) return;
+
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", session.user.id)
+          .single();
+
+        const role = profile?.role;
+        if (role === "admin") {
+          router.replace("/admin-dashboard");
+        } else if (role === "blood_bank") {
+          router.replace("/blood-bank-dashboard");
+        } else if (role === "donor") {
+          router.replace("/donor-dashboard");
+        } else if (role === "hospital") {
+          router.replace("/hospital-dashboard");
+        } else {
+          router.replace("/user-dashboard");
+        }
+      } catch {
+        // Ignore if Supabase is not configured
+      }
+    };
+    checkSession();
+  }, [router]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const nextErrors: { email?: string; password?: string } = {};
 
@@ -41,21 +74,89 @@ export default function LoginPage() {
     setIsSubmitting(true);
     setStatusMessage(null);
 
-    setTimeout(() => {
-      setIsSubmitting(false);
-      const lower = email.toLowerCase();
-      if (lower.includes("admin")) {
-        router.push("/admin-dashboard");
-      } else if (lower.includes("bank")) {
-        router.push("/blood-bank-dashboard");
-      } else if (lower.includes("donor")) {
-        router.push("/donor-dashboard");
-      } else if (lower.includes("user")) {
-        router.push("/user-dashboard");
-      } else {
-        router.push("/hospital-dashboard");
+    try {
+      const supabase = getSupabaseClient();
+      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+      if (authError) throw authError;
+      if (!authData.user) {
+        throw new Error("Login failed: no user returned.");
       }
-    }, 450);
+
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", authData.user.id)
+        .single();
+
+      if (profileError) throw profileError;
+
+      const role = profile?.role;
+      if (role === "hospital" || role === "blood_bank") {
+        const table = role === "hospital" ? "hospitals" : "blood_banks";
+        const { data: org, error: orgError } = await supabase
+          .from(table)
+          .select("verification_status, verification_remark, is_blocked")
+          .eq("user_id", authData.user.id)
+          .single();
+
+        if (orgError) throw orgError;
+
+        if (org?.is_blocked) {
+          await supabase.auth.signOut();
+          setStatusMessage({
+            type: "warning",
+            text: "Your account has been blocked due to 3 invalid registration attempts.",
+          });
+          return;
+        }
+
+        if (org?.verification_status === "rejected") {
+          await supabase.auth.signOut();
+          setStatusMessage({
+            type: "warning",
+            text: org.verification_remark
+              ? `Invalid credentials: ${org.verification_remark}`
+              : "Invalid credentials.",
+          });
+          return;
+        }
+
+        if (org?.verification_status !== "approved") {
+          await supabase.auth.signOut();
+          setStatusMessage({
+            type: "info",
+            text: "Your registration is pending admin verification.",
+          });
+          return;
+        }
+      }
+
+      if (role === "admin") {
+        router.push("/admin-dashboard");
+      } else if (role === "blood_bank") {
+        router.push("/blood-bank-dashboard");
+      } else if (role === "donor") {
+        router.push("/donor-dashboard");
+      } else if (role === "hospital") {
+        router.push("/hospital-dashboard");
+      } else {
+        router.push("/user-dashboard");
+      }
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : typeof err === "object" && err !== null && "message" in err
+            ? String((err as { message: unknown }).message)
+            : "Invalid email or password.";
+      setStatusMessage({ type: "warning", text: message });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -207,27 +308,6 @@ export default function LoginPage() {
               Register now
             </Link>
           </p>
-
-          {/* Direct Portal Preview Links */}
-          <div className="mt-6 border-t border-slate-100 pt-5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 text-center">
-              Preview Dashboards
-            </p>
-            <div className="mt-3 flex flex-wrap justify-center gap-2">
-              <Link href="/hospital-dashboard" className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
-                Hospital
-              </Link>
-              <Link href="/blood-bank-dashboard" className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
-                Blood Bank
-              </Link>
-              <Link href="/admin-dashboard" className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">
-                Admin
-              </Link>
-              <Link href="/ai-prediction" className="rounded-lg bg-red-50 px-2.5 py-1 text-xs font-medium text-[#C62828] hover:bg-red-100">
-                AI Prediction
-              </Link>
-            </div>
-          </div>
         </div>
       </div>
     </div>

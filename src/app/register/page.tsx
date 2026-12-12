@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -27,7 +27,7 @@ import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { BLOOD_GROUPS, cn, validateEmail, validatePhone } from "@/lib/utils";
-import { SAMPLE_BLOOD_BANKS } from "@/data/mockData";
+import { getSupabaseClient } from "@/lib/supabase";
 import { UserRole } from "@/types";
 
 const roleOptions: Array<{
@@ -78,7 +78,39 @@ function RegisterFormContent() {
   const [licencePreviewUrl, setLicencePreviewUrl] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [registeredHospitals, setRegisteredHospitals] = useState<
+    Array<{ id: string; hospital_name: string }>
+  >([]);
+  const [registeredBloodBanks, setRegisteredBloodBanks] = useState<
+    Array<{ id: string; blood_bank_name: string }>
+  >([]);
+
+  useEffect(() => {
+    const loadRegisteredEntities = async () => {
+      try {
+        const supabase = getSupabaseClient();
+        const [{ data: hospitalsData }, { data: bloodBanksData }] = await Promise.all([
+          supabase
+            .from("hospitals")
+            .select("id, hospital_name")
+            .eq("verification_status", "approved")
+            .order("hospital_name"),
+          supabase
+            .from("blood_banks")
+            .select("id, blood_bank_name")
+            .eq("verification_status", "approved")
+            .order("blood_bank_name"),
+        ]);
+        if (hospitalsData) setRegisteredHospitals(hospitalsData);
+        if (bloodBanksData) setRegisteredBloodBanks(bloodBanksData);
+      } catch {
+        // Ignore if Supabase env vars are not configured yet
+      }
+    };
+    loadRegisteredEntities();
+  }, []);
 
   const updateField = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -123,14 +155,114 @@ function RegisterFormContent() {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
     if (!validate()) return;
+
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
+    try {
+      const supabase = getSupabaseClient();
+      const { data: authData, error: authError } = await supabase.auth.signUp({
+        email: formData.email.trim(),
+        password: formData.password,
+        options: {
+          data: {
+            full_name: formData.fullName.trim(),
+            role,
+          },
+        },
+      });
+
+      if (authError) {
+        if (authError.message.toLowerCase().includes("already registered")) {
+          throw new Error("Already registered. Registration failed.");
+        }
+        throw authError;
+      }
+      if (!authData.user) {
+        throw new Error("Registration failed: no user returned from Supabase Auth.");
+      }
+
+      const userId = authData.user.id;
+
+      const { error: profileError } = await supabase.from("profiles").insert({
+        id: userId,
+        full_name: formData.fullName.trim(),
+        email: formData.email.trim(),
+        mobile: formData.mobile.trim(),
+        role,
+        address: formData.address.trim(),
+        city: formData.city.trim(),
+      });
+
+      if (profileError) throw profileError;
+
+      if (role === "hospital") {
+        let licenceDocumentPath: string | null = null;
+
+        if (licenceFile) {
+          const safeName = licenceFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+          const filePath = `${userId}/${Date.now()}-${safeName}`;
+          const { data: uploadData, error: uploadError } = await supabase.storage
+            .from("hospital-licences")
+            .upload(filePath, licenceFile);
+
+          if (uploadError) throw uploadError;
+          licenceDocumentPath = uploadData.path;
+        }
+
+        const { error: hospitalError } = await supabase.from("hospitals").insert({
+          user_id: userId,
+          hospital_name: formData.hospitalName.trim(),
+          registration_license_id: formData.hospitalLicenseId.trim(),
+          licence_number: formData.hospitalLicenceNumber.trim(),
+          licence_document_path: licenceDocumentPath,
+          verification_status: "pending",
+        });
+
+        if (hospitalError) throw hospitalError;
+      } else if (role === "blood_bank") {
+        const { error: bloodBankError } = await supabase.from("blood_banks").insert({
+          user_id: userId,
+          blood_bank_name: formData.bloodBankName.trim(),
+          fda_license_number: formData.bloodBankLicenseNo.trim(),
+          cold_storage_capacity: formData.storageCapacity.trim() || null,
+          verification_status: "pending",
+        });
+
+        if (bloodBankError) throw bloodBankError;
+      } else if (role === "donor") {
+        const parsedWeight = formData.donorWeightKg.trim()
+          ? Number(formData.donorWeightKg)
+          : null;
+
+        const { error: donorError } = await supabase.from("donor_profiles").insert({
+          user_id: userId,
+          blood_group: formData.bloodGroup,
+          weight: parsedWeight !== null && !Number.isNaN(parsedWeight) ? parsedWeight : null,
+          last_donation_date: formData.lastDonationDate || null,
+          preferred_hospital_id: formData.preferredHospital || null,
+          preferred_blood_bank_id: formData.preferredBloodBank || null,
+          available: true,
+          eligibility_status: "eligible",
+        });
+
+        if (donorError) throw donorError;
+      }
+
       setSubmitted(true);
-    }, 600);
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : typeof err === "object" && err !== null && "message" in err
+            ? String((err as { message: unknown }).message)
+            : "An unexpected error occurred during registration.";
+      setSubmitError(message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -158,7 +290,7 @@ function RegisterFormContent() {
           <p className="mx-auto mt-2 max-w-lg text-sm text-slate-600">
             Thank you, <span className="font-semibold text-[#1E293B]">{formData.fullName}</span>.
             Your <span className="font-semibold capitalize">{role.replace("_", " ")}</span>{" "}
-            registration details are ready. (Backend persistence is disabled in this frontend UI demo.)
+            registration has been saved.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link href="/dashboard">
@@ -217,11 +349,19 @@ function RegisterFormContent() {
           </CardHeader>
 
           <CardContent className="pt-6">
+            {submitError && (
+              <Alert
+                variant="danger"
+                title="Registration failed"
+                description={submitError}
+                className="mb-6"
+              />
+            )}
             {Object.keys(errors).length > 0 && (
               <Alert
                 variant="danger"
                 title="Please check your inputs"
-                description="Some required fields are missing or invalid."
+                description={Object.values(errors).join(" ")}
                 className="mb-6"
               />
             )}
@@ -343,26 +483,31 @@ function RegisterFormContent() {
                     <Select
                       label="Preferred Hospital"
                       name="preferredHospital"
-                      placeholder="Select a hospital"
+                      placeholder={
+                        registeredHospitals.length > 0
+                          ? "Select a registered hospital"
+                          : "No registered hospitals yet"
+                      }
                       value={formData.preferredHospital}
                       onChange={(e) => updateField("preferredHospital", e.target.value)}
-                      options={[
-                        { label: "Civil Hospital, Nashik", value: "Civil Hospital, Nashik" },
-                        { label: "Wockhardt Hospital, Nashik", value: "Wockhardt Hospital, Nashik" },
-                        { label: "Apollo Hospital, Nashik", value: "Apollo Hospital, Nashik" },
-                        { label: "Sahyadri Super Speciality Hospital, Nashik", value: "Sahyadri Super Speciality Hospital, Nashik" },
-                        { label: "KIMS Manavta Hospital, Nashik", value: "KIMS Manavta Hospital, Nashik" },
-                      ]}
+                      options={registeredHospitals.map((hospital) => ({
+                        label: hospital.hospital_name,
+                        value: hospital.id,
+                      }))}
                     />
                     <Select
                       label="Preferred Blood Bank"
                       name="preferredBloodBank"
-                      placeholder="Select a blood bank"
+                      placeholder={
+                        registeredBloodBanks.length > 0
+                          ? "Select a registered blood bank"
+                          : "No registered blood banks yet"
+                      }
                       value={formData.preferredBloodBank}
                       onChange={(e) => updateField("preferredBloodBank", e.target.value)}
-                      options={SAMPLE_BLOOD_BANKS.map((bank) => ({
-                        label: bank.name,
-                        value: bank.name,
+                      options={registeredBloodBanks.map((bank) => ({
+                        label: bank.blood_bank_name,
+                        value: bank.id,
                       }))}
                     />
                   </div>

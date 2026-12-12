@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   LayoutDashboard,
   HeartHandshake,
@@ -16,8 +16,12 @@ import {
   Menu,
   X,
   LogOut,
+  UserPlus,
+  Settings,
+  ChevronUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getSupabaseClient } from "@/lib/supabase";
 
 interface DashboardShellProps {
   title: string;
@@ -27,10 +31,18 @@ interface DashboardShellProps {
   headerAction?: React.ReactNode;
 }
 
-const sidebarItems = [
+const adminSidebarItems = [
+  { label: "Admin Dashboard", href: "/admin-dashboard", icon: LayoutDashboard },
+  { label: "Hospital Verification", href: "/admin-dashboard?tab=hospitals", icon: ShieldCheck },
+  { label: "Blood Bank Verification", href: "/admin-dashboard?tab=blood-banks", icon: Building2 },
+  { label: "Add Admin", href: "/admin-dashboard?tab=add-admin", icon: UserPlus },
+  { label: "AI Demand Prediction", href: "/ai-prediction", icon: BrainCircuit },
+];
+
+const hospitalSidebarItems = [
   { label: "Hospital Dashboard", href: "/hospital-dashboard", icon: LayoutDashboard },
-  { label: "Blood Bank Inventory", href: "/blood-bank-dashboard", icon: Building2 },
-  { label: "Admin Panel", href: "/admin-dashboard", icon: ShieldCheck },
+  { label: "Donor", href: "/hospital-dashboard?tab=donors", icon: HeartHandshake },
+  { label: "Request to Blood", href: "/hospital-dashboard?tab=requests", icon: AlertCircle },
   { label: "AI Demand Prediction", href: "/ai-prediction", icon: BrainCircuit },
 ];
 
@@ -48,7 +60,28 @@ export function DashboardShell({
   headerAction,
 }: DashboardShellProps) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const currentTab = searchParams.get("tab");
+  const currentHref = currentTab ? `${pathname}?tab=${currentTab}` : pathname;
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const isHospitalView =
+    pathname.startsWith("/hospital-dashboard") ||
+    pathname.startsWith("/dashboard") ||
+    roleLabel.toLowerCase().includes("hospital");
+  const sidebarItems = isHospitalView ? hospitalSidebarItems : adminSidebarItems;
+
+  const handleLogout = async () => {
+    try {
+      const supabase = getSupabaseClient();
+      await supabase.auth.signOut();
+    } catch {
+      // Ignore if Supabase is not configured
+    }
+    router.push("/login");
+  };
 
   const SidebarContent = () => (
     <div className="flex h-full flex-col justify-between bg-white border-r border-slate-200 px-4 py-5">
@@ -78,7 +111,7 @@ export function DashboardShell({
           <nav className="mt-2 space-y-1">
             {sidebarItems.map((item) => {
               const Icon = item.icon;
-              const isActive = pathname === item.href;
+              const isActive = currentHref === item.href;
               return (
                 <Link
                   key={item.href}
@@ -123,20 +156,53 @@ export function DashboardShell({
         </div>
       </div>
 
-      <div className="space-y-3">
-        <Link
-          href="/login"
-          className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-[#C62828] transition-colors hover:bg-red-50"
+      <div className="relative space-y-3">
+        {menuOpen && (
+          <div className="absolute bottom-full left-0 right-0 mb-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                router.push("/admin-dashboard?tab=settings");
+              }}
+              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-sm font-medium text-[#1E293B] hover:bg-slate-50 cursor-pointer"
+            >
+              <Settings className="h-4 w-4 text-slate-500" />
+              Settings
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex w-full items-center gap-2.5 border-t border-slate-100 px-3.5 py-2.5 text-sm font-semibold text-[#C62828] hover:bg-red-50 cursor-pointer"
+            >
+              <LogOut className="h-4 w-4" />
+              Logout
+            </button>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setMenuOpen((prev) => !prev)}
+          className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-[#1E293B] transition-colors hover:bg-slate-50 cursor-pointer"
         >
-          <LogOut className="h-4 w-4" />
-          Logout
-        </Link>
-        <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3.5">
-          <p className="text-xs font-semibold text-[#1E293B]">Demo Environment</p>
-          <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
-            Displaying sample demonstration records for UI evaluation.
-          </p>
-        </div>
+          <span className="flex items-center gap-2.5">
+            <Image
+              src="/images/vitaldrop-logo.jpg"
+              alt="VitalDrop AI"
+              width={28}
+              height={28}
+              className="h-7 w-7 rounded-lg object-cover"
+            />
+            <span>VitalDrop AI</span>
+          </span>
+          <ChevronUp
+            className={cn(
+              "h-4 w-4 text-slate-400 transition-transform",
+              menuOpen ? "rotate-180" : ""
+            )}
+          />
+        </button>
       </div>
     </div>
   );
