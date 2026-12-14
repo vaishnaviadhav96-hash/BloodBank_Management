@@ -5,6 +5,7 @@ import {
   Droplet,
   Search,
   HeartHandshake,
+  Phone,
   AlertCircle,
   CheckCircle2,
   ShieldCheck,
@@ -18,16 +19,26 @@ import {
   User,
   Send,
 } from "lucide-react";
-import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
-import { HeroBloodIllustration } from "@/components/BloodIllustration";
-import { EmergencyStripForm } from "@/components/EmergencyStripForm";
-import { TeamSection } from "@/components/TeamSection";
-import { Button } from "@/components/ui/Button";
-import { Card, CardContent } from "@/components/ui/Card";
-import { Badge } from "@/components/ui/Badge";
-import { SAMPLE_BLOOD_BANKS } from "@/data/mockData";
-import { BLOOD_GROUPS } from "@/lib/utils";
+import {
+  Navbar } from "@/components/layout/Navbar";
+import {
+  Footer } from "@/components/layout/Footer";
+import {
+  HeroBloodIllustration } from "@/components/BloodIllustration";
+import {
+  EmergencyStripForm } from "@/components/EmergencyStripForm";
+import {
+  TeamSection } from "@/components/TeamSection";
+import {
+  Button } from "@/components/ui/Button";
+import {
+  Card, CardContent } from "@/components/ui/Card";
+import {
+  Badge } from "@/components/ui/Badge";
+import {
+  SAMPLE_BLOOD_BANKS } from "@/data/mockData";
+import {
+  BLOOD_GROUPS } from "@/lib/utils";
 
 const steps = [
   {
@@ -57,6 +68,7 @@ const steps = [
     description:
       "Every unit is tracked end-to-end with verified donor records and post-request status updates.",
     icon: HeartHandshake,
+  Phone,
   },
 ];
 
@@ -103,7 +115,7 @@ export default function HomePage() {
             className="object-cover object-center"
           />
           <div className="absolute inset-0 bg-white/75 backdrop-blur-[1px]" />
-          <div className="relative z-10 mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
+          <div className="relative z-10 mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
             <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
               <div className="lg:col-span-6">
                 <Badge variant="primary" className="mb-4 px-3 py-1 text-xs">
@@ -115,31 +127,29 @@ export default function HomePage() {
                   <span className="text-[#C62828]">Every Second Matters.</span>
                 </h1>
                 <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
-                  An intelligent blood availability network connecting donors, hospitals
-                  and blood banks during critical emergencies.
+                  An intelligent blood availability network connecting donors, hospitals,
+                  and verified blood banks during critical emergencies. Track real-time
+                  blood inventory, route urgent ER requests in seconds, and prevent
+                  shortages with AI-powered demand forecasting.
                 </p>
 
                 {/* Primary Hero CTAs */}
                 <div className="mt-8 flex flex-wrap items-center gap-3.5">
-                  <Link href="/find-blood">
-                    <Button variant="primary" size="lg">
-                      <Search className="h-4.5 w-4.5" />
-                      Find Blood Now
-                    </Button>
-                  </Link>
-                  <Link href="/register?role=donor">
-                    <Button variant="outline" size="lg">
-                      <HeartHandshake className="h-4.5 w-4.5 text-[#C62828]" />
-                      Become a Donor
-                    </Button>
-                  </Link>
-                  <Link href="/emergency-request">
-                    <Button variant="danger" size="lg">
-                      <AlertCircle className="h-4.5 w-4.5" />
-                      Emergency Request
-                    </Button>
-                  </Link>
+                <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="rounded-xl border border-rose-100 bg-white/90 p-3.5 shadow-xs">
+                    <p className="text-sm font-bold text-[#1E293B]">24/7 Live Dispatch</p>
+                    <p className="mt-1 text-xs text-slate-600">Real-time hospital ER blood request routing.</p>
+                  </div>
+                  <div className="rounded-xl border border-rose-100 bg-white/90 p-3.5 shadow-xs">
+                    <p className="text-sm font-bold text-[#1E293B]">Verified Network</p>
+                    <p className="mt-1 text-xs text-slate-600">Admin-verified hospitals, blood banks &amp; donors.</p>
+                  </div>
+                  <div className="rounded-xl border border-rose-100 bg-white/90 p-3.5 shadow-xs">
+                    <p className="text-sm font-bold text-[#1E293B]">AI Forecasting</p>
+                    <p className="mt-1 text-xs text-slate-600">Proactive shortage alerts &amp; inventory balance.</p>
+                  </div>
                 </div>
+              </div>
               </div>
 
               <div className="lg:col-span-6">
@@ -606,121 +616,6 @@ export default function HomePage() {
         </section>
 
         {/* Featured Blood Banks */}
-        <section
-          id="blood-banks"
-          className="relative overflow-hidden border-y border-rose-100/80 bg-white py-20"
-        >
-          <Image
-            src="/assets/Pastel Blood Donation Healthcare Background.webp"
-            alt="Soft pastel healthcare blood banks background"
-            fill
-            className="object-cover object-center"
-          />
-          <div className="absolute inset-0 bg-white/75 backdrop-blur-[1px]" />
-
-          <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-2xl text-center">
-              <span className="inline-flex items-center gap-2 rounded-full border border-rose-200/80 bg-rose-50 px-4 py-1.5 text-xs font-semibold text-[#C62828] shadow-xs">
-                <Droplet className="h-3.5 w-3.5 fill-[#C62828]" />
-                Blood Bank Network
-              </span>
-              <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-[#1E293B] sm:text-4xl">
-                Nearest <span className="text-[#C62828]">Blood Banks</span>
-              </h2>
-              <p className="mt-3 text-base text-slate-600">
-                Connect with verified blood centres across the city.
-              </p>
-              <div className="mx-auto mt-4 h-1 w-12 rounded-full bg-[#C62828]" />
-            </div>
-
-            <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {SAMPLE_BLOOD_BANKS.slice(0, 3).map((bank, idx) => (
-                <Card
-                  key={bank.id}
-                  hoverable
-                  className="flex flex-col justify-between border-rose-100/90 bg-white/95 shadow-md shadow-rose-100/40"
-                >
-                  <CardContent className="flex h-full flex-col justify-between p-6">
-                    <div>
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-50 shrink-0">
-                          {idx === 0 && (
-                            <svg viewBox="0 0 44 44" className="h-10 w-10" aria-hidden="true">
-                              <path
-                                d="M22 6C22 6 11 18.5 11 26.5A11 11 0 0 0 33 26.5C33 18.5 22 6 22 6Z"
-                                fill="#C62828"
-                              />
-                              <path
-                                d="M22 21V31M17 26H27"
-                                stroke="#FFFFFF"
-                                strokeWidth="3"
-                                strokeLinecap="round"
-                              />
-                            </svg>
-                          )}
-                          {idx === 1 && (
-                            <svg viewBox="0 0 44 44" className="h-10 w-10" aria-hidden="true">
-                              <path
-                                d="M22 6C22 6 11 18.5 11 26.5A11 11 0 0 0 33 26.5C33 18.5 22 6 22 6Z"
-                                fill="#C62828"
-                              />
-                              <path
-                                d="M22 31.5s-5-3.3-5-6.6a2.8 2.8 0 0 1 5-1.7 2.8 2.8 0 0 1 5 1.7c0 3.3-5 6.6-5 6.6Z"
-                                fill="#FFFFFF"
-                              />
-                            </svg>
-                          )}
-                          {idx === 2 && (
-                            <svg viewBox="0 0 44 44" className="h-10 w-10" aria-hidden="true">
-                              <rect x="14" y="10" width="16" height="26" rx="2" fill="#C62828" />
-                              <rect x="7" y="18" width="7" height="18" rx="1.5" fill="#DC2626" />
-                              <rect x="30" y="18" width="7" height="18" rx="1.5" fill="#DC2626" />
-                              <path
-                                d="M22 15.5V22.5M18.5 19H25.5"
-                                stroke="#FFFFFF"
-                                strokeWidth="2.6"
-                                strokeLinecap="round"
-                              />
-                              <rect x="19" y="27" width="6" height="9" rx="1" fill="#FFFFFF" />
-                            </svg>
-                          )}
-                        </div>
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-green-200 bg-green-50 px-3 py-1 text-xs font-medium text-[#16A34A]">
-                          <CheckCircle2 className="h-3.5 w-3.5 fill-[#16A34A] text-white" />
-                          Verified Centre
-                        </span>
-                      </div>
-
-                      <h3 className="mt-5 text-lg font-bold text-[#1E293B]">
-                        {bank.name}
-                      </h3>
-
-                      <div className="mt-4 space-y-2.5 border-t border-slate-100 pt-4 text-sm text-slate-600">
-                        <p className="flex items-start gap-2.5">
-                          <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#C62828]" />
-                          <span>{bank.address}</span>
-                        </p>
-                        <p className="flex items-center gap-2.5">
-                          <PhoneCall className="h-4 w-4 shrink-0 text-[#C62828]" />
-                          <span>{bank.phone}</span>
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="mt-6 flex justify-center pt-2">
-                      <Link href={`/find-blood?city=${encodeURIComponent(bank.city)}`}>
-                        <span className="inline-flex items-center gap-2 rounded-full border border-[#C62828]/50 bg-white px-6 py-2 text-sm font-semibold text-[#C62828] transition-all hover:bg-[#C62828] hover:text-white">
-                          View Details
-                          <ArrowRight className="h-4 w-4" />
-                        </span>
-                      </Link>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </div>
-        </section>
 
         {/* Why Choose Us & 24/7 Emergency Support */}
         <section className="relative overflow-hidden border-t border-rose-100/70 bg-white py-20">
@@ -885,6 +780,109 @@ export default function HomePage() {
         {/* Meet Our Team */}
         <TeamSection />
       </main>
+
+      {/* Services Section */}
+      <section
+        id="services"
+        className="relative overflow-hidden border-y border-rose-100/80 bg-white py-20"
+      >
+        <Image
+          src="/assets/Pastel Blood Donation Healthcare Background.webp"
+          alt="Soft pastel healthcare services background"
+          fill
+          className="object-cover object-center opacity-45"
+        />
+        <div className="absolute inset-0 bg-white/55" />
+        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <span className="inline-flex items-center gap-2 rounded-full border border-rose-200/80 bg-rose-50 px-4 py-1.5 text-xs font-semibold text-[#C62828] shadow-xs">
+              <HeartHandshake className="h-3.5 w-3.5" />
+              Our Services
+            </span>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-[#1E293B]">
+              End-to-End Emergency Blood Network
+            </h2>
+            <p className="mt-3 text-sm text-slate-600">
+              Connecting hospitals, verified blood banks, and eligible donors in real time.
+            </p>
+          </div>
+          <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+              <h3 className="text-base font-bold text-[#1E293B]">Emergency Blood Dispatch</h3>
+              <p className="mt-2 text-sm text-slate-600">
+                Hospitals can submit urgent ER blood requests and track live dispatch status from
+                verified nearby blood banks.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+              <h3 className="text-base font-bold text-[#1E293B]">Live Donor Matching</h3>
+              <p className="mt-2 text-sm text-slate-600">
+                Eligible donors are matched by blood group and city so hospitals can reach
+                available donors during critical shortages.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+              <h3 className="text-base font-bold text-[#1E293B]">AI Demand Prediction</h3>
+              <p className="mt-2 text-sm text-slate-600">
+                Forecasts blood group demand and potential shortages ahead of time to keep
+                blood bank inventories balanced.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Contact Section */}
+      <section
+        id="contact"
+        className="relative overflow-hidden border-t border-rose-100/80 bg-white py-20"
+      >
+        <Image
+          src="/assets/Pastel Blood Donation Healthcare Background.webp"
+          alt="Soft pastel healthcare contact background"
+          fill
+          className="object-cover object-center opacity-45"
+        />
+        <div className="absolute inset-0 bg-white/55" />
+        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <span className="inline-flex items-center gap-2 rounded-full border border-rose-200/80 bg-rose-50 px-4 py-1.5 text-xs font-semibold text-[#C62828] shadow-xs">
+              <Phone className="h-3.5 w-3.5" />
+              Contact Us
+            </span>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-[#1E293B]">
+              24/7 Emergency Support &amp; Inquiries
+            </h2>
+            <p className="mt-3 text-sm text-slate-600">
+              Reach out to our coordination desk for hospital onboarding, blood bank verification,
+              or urgent assistance.
+            </p>
+          </div>
+          <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Emergency Helpline
+              </p>
+              <p className="mt-2 text-lg font-bold text-[#1E293B]">+91 1800 202 4400</p>
+              <p className="mt-1 text-xs text-slate-500">Available 24/7 for critical ER dispatch</p>
+            </div>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Support Email
+              </p>
+              <p className="mt-2 text-lg font-bold text-[#1E293B]">support@vitaldrop.ai</p>
+              <p className="mt-1 text-xs text-slate-500">Hospital &amp; blood bank verification desk</p>
+            </div>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Headquarters
+              </p>
+              <p className="mt-2 text-lg font-bold text-[#1E293B]">Nashik, Maharashtra</p>
+              <p className="mt-1 text-xs text-slate-500">VitalDrop AI Coordination Center</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <Footer />
     </div>

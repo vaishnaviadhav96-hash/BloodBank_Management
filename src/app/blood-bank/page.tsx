@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Droplet,
   Plus,
@@ -30,14 +31,168 @@ import {
   getPriorityBadgeVariant,
   getRequestStatusBadgeVariant,
 } from "@/lib/utils";
-import { BloodGroup, InventoryItem, InventoryTransaction } from "@/types";
+import { BloodGroup, InventoryItem, InventoryTransaction, RequestStatus } from "@/types";
+import { getSupabaseClient } from "@/lib/supabase";
+import {
+  BloodBankProfileData,
+  BloodBankProfileSection,
+} from "@/components/blood-bank/BloodBankProfileSection";
+import { InventoryAlertSettingsSection } from "@/components/blood-bank/InventoryAlertSettingsSection";
 
-export default function BloodBankDashboardPage() {
-  const [inventory, setInventory] = useState<InventoryItem[]>(SAMPLE_INVENTORY);
-  const [transactions, setTransactions] = useState<InventoryTransaction[]>(
-    SAMPLE_INVENTORY_TRANSACTIONS
+function BloodBankDashboardContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const activeTab = searchParams.get("tab") ?? "overview";
+  const [bloodBankId, setBloodBankId] = useState<string | null>(null);
+  const [fullBankProfile, setFullBankProfile] = useState<BloodBankProfileData | null>(null);
+  const [inventory, setInventory] = useState<InventoryItem[]>(
+    BLOOD_GROUPS.map((bg) => ({
+      bloodGroup: bg,
+      unitsAvailable: 0,
+      expiringSoon: 0,
+      minThreshold: 10,
+    }))
   );
-  const [requests, setRequests] = useState(SAMPLE_BLOOD_REQUESTS);
+  const [transactions, setTransactions] = useState<InventoryTransaction[]>([]);
+  const [donors, setDonors] = useState<
+    Array<{
+      id: string;
+      fullName: string;
+      bloodGroup: string;
+      weight: number | null;
+      available: boolean;
+      mobile: string;
+      city: string;
+    }>
+  >([]);
+  const [requests, setRequests] = useState<
+    Array<{
+      id: string;
+      patientName: string;
+      hospitalName: string;
+      city: string;
+      bloodGroup: BloodGroup;
+      unitsRequired: number;
+      priority: "Critical" | "High" | "Standard";
+      status: RequestStatus;
+    }>
+  >([]);
+
+  useEffect(() => {
+    const loadRequests = async () => {
+      try {
+        const supabase = getSupabaseClient();
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
+        if (session?.user) {
+          const [{ data: bank }, { data: userProfile }] = await Promise.all([
+            supabase
+              .from("blood_banks")
+              .select(
+                "id, blood_bank_name, fda_license_number, cold_storage_capacity, blood_bank_email, blood_bank_contact, verification_status, verification_remark, licence_document_path"
+              )
+              .eq("user_id", session.user.id)
+              .maybeSingle(),
+            supabase
+              .from("profiles")
+              .select("full_name, email, mobile, address, city")
+              .eq("id", session.user.id)
+              .maybeSingle(),
+          ]);
+
+          setFullBankProfile({
+            bloodBankId: bank?.id ?? null,
+            userId: session.user.id,
+            bloodBankName: bank?.blood_bank_name ?? userProfile?.full_name ?? "",
+            registrationId: bank?.id ? bank.id.slice(0, 8).toUpperCase() : "N/A",
+            fdaLicenseNumber: bank?.fda_license_number ?? "",
+            email: bank?.blood_bank_email ?? userProfile?.email ?? session.user.email ?? "",
+            mobile: bank?.blood_bank_contact ?? userProfile?.mobile ?? "",
+            address: userProfile?.address ?? "",
+            city: userProfile?.city ?? "",
+            coldStorageCapacity: bank?.cold_storage_capacity ?? "",
+            authorizedName: userProfile?.full_name ?? "",
+            authorizedEmail: userProfile?.email ?? session.user.email ?? "",
+            authorizedMobile: userProfile?.mobile ?? "",
+            verificationStatus: bank?.verification_status ?? "pending",
+            verificationRemark: bank?.verification_remark ?? null,
+            licenceDocumentPath: bank?.licence_document_path ?? null,
+          });
+
+          if (bank?.id) {
+            setBloodBankId(bank.id);
+            const { data: invData } = await supabase
+              .from("blood_inventory")
+              .select("blood_group, units, expiring_soon, threshold")
+              .eq("blood_bank_id", bank.id);
+
+            if (invData && invData.length > 0) {
+              const map = new Map(invData.map((i) => [i.blood_group, i]));
+              setInventory(
+                BLOOD_GROUPS.map((bg) => {
+                  const row = map.get(bg);
+                  return {
+                    bloodGroup: bg,
+                    unitsAvailable: row?.units ?? 0,
+                    expiringSoon: row?.expiring_soon ?? 0,
+                    minThreshold: row?.threshold ?? 10,
+                  };
+                })
+              );
+            }
+          }
+        }
+
+        const [{ data }, { data: donorsData }] = await Promise.all([
+          supabase
+            .from("blood_requests")
+            .select("id, patient_name, hospital_name, city, blood_group, units_required, priority, status")
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("donor_profiles")
+            .select("id, blood_group, weight, available, profiles(full_name, mobile, city)")
+            .order("created_at", { ascending: false }),
+        ]);
+
+        if (donorsData) {
+          setDonors(
+            donorsData.map((d) => {
+              const p = Array.isArray(d.profiles) ? d.profiles[0] : d.profiles;
+              return {
+                id: d.id,
+                fullName: p?.full_name ?? "Donor",
+                bloodGroup: d.blood_group,
+                weight: d.weight,
+                available: d.available,
+                mobile: p?.mobile ?? "N/A",
+                city: p?.city ?? "N/A",
+              };
+            })
+          );
+        }
+
+        if (data) {
+          setRequests(
+            data.map((r) => ({
+              id: r.id,
+              patientName: r.patient_name,
+              hospitalName: r.hospital_name,
+              city: r.city ?? "",
+              bloodGroup: r.blood_group as BloodGroup,
+              unitsRequired: r.units_required,
+              priority: r.priority,
+              status: r.status,
+            }))
+          );
+        }
+      } catch {
+        // Ignore if Supabase is not configured
+      }
+    };
+    loadRequests();
+  }, []);
 
   const [modalMode, setModalMode] = useState<"add" | "update" | null>(null);
   const [selectedGroup, setSelectedGroup] = useState<BloodGroup>("O+");
@@ -51,19 +206,41 @@ export default function BloodBankDashboardPage() {
     (item) => item.unitsAvailable <= item.minThreshold
   ).length;
 
-  const handleSaveStock = (e: React.FormEvent) => {
+  const handleSaveStock = async (e: React.FormEvent) => {
     e.preventDefault();
     const amount = Math.max(0, Number(unitsInput) || 0);
+    const currentItem = inventory.find((i) => i.bloodGroup === selectedGroup);
+    const nextUnits =
+      modalMode === "add" ? (currentItem?.unitsAvailable ?? 0) + amount : amount;
+
+    if (bloodBankId) {
+      try {
+        const supabase = getSupabaseClient();
+        const { error } = await supabase.from("blood_inventory").upsert(
+          {
+            blood_bank_id: bloodBankId,
+            blood_group: selectedGroup,
+            units: nextUnits,
+            expiring_soon: currentItem?.expiringSoon ?? 0,
+            threshold: currentItem?.minThreshold ?? 10,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "blood_bank_id,blood_group" }
+        );
+        if (error) throw error;
+      } catch (err) {
+        setFeedback(err instanceof Error ? err.message : "Failed to save stock.");
+        return;
+      }
+    }
 
     setInventory((prev) =>
       prev.map((item) => {
         if (item.bloodGroup !== selectedGroup) return item;
-        const nextUnits =
-          modalMode === "add" ? item.unitsAvailable + amount : amount;
         return {
           ...item,
           unitsAvailable: nextUnits,
-          lastRestocked: "2026-12-09",
+          lastRestocked: new Date().toISOString().slice(0, 10),
         };
       })
     );
@@ -88,19 +265,40 @@ export default function BloodBankDashboardPage() {
     setNoteInput("");
   };
 
-  const handleRemoveExpired = () => {
+  const handleRemoveExpired = async () => {
     if (expiringUnits === 0) {
       setFeedback("No expired or expiring units to remove.");
       return;
     }
 
-    setInventory((prev) =>
-      prev.map((item) => ({
-        ...item,
-        unitsAvailable: Math.max(0, item.unitsAvailable - item.expiringSoon),
-        expiringSoon: 0,
-      }))
-    );
+    const updatedInventory = inventory.map((item) => ({
+      ...item,
+      unitsAvailable: Math.max(0, item.unitsAvailable - item.expiringSoon),
+      expiringSoon: 0,
+    }));
+
+    if (bloodBankId) {
+      try {
+        const supabase = getSupabaseClient();
+        const { error } = await supabase.from("blood_inventory").upsert(
+          updatedInventory.map((item) => ({
+            blood_bank_id: bloodBankId,
+            blood_group: item.bloodGroup,
+            units: item.unitsAvailable,
+            expiring_soon: 0,
+            threshold: item.minThreshold,
+            updated_at: new Date().toISOString(),
+          })),
+          { onConflict: "blood_bank_id,blood_group" }
+        );
+        if (error) throw error;
+      } catch (err) {
+        setFeedback(err instanceof Error ? err.message : "Failed to remove expired units.");
+        return;
+      }
+    }
+
+    setInventory(updatedInventory);
 
     const newTxn: InventoryTransaction = {
       id: `TXN-${Math.floor(302 + Math.random() * 600)}`,
@@ -115,41 +313,56 @@ export default function BloodBankDashboardPage() {
     setFeedback(`Removed ${expiringUnits} expiring units from active inventory.`);
   };
 
-  const handleDispatchRequest = (reqId: string) => {
-    setRequests((prev) =>
-      prev.map((r) => (r.id === reqId ? { ...r, status: "Dispatched" } : r))
-    );
-    setFeedback(`Request ${reqId} marked as Dispatched.`);
+  const handleDispatchRequest = async (reqId: string) => {
+    try {
+      const supabase = getSupabaseClient();
+      const { error } = await supabase
+        .from("blood_requests")
+        .update({ status: "Dispatched" })
+        .eq("id", reqId);
+      if (error) throw error;
+
+      setRequests((prev) =>
+        prev.map((r) => (r.id === reqId ? { ...r, status: "Dispatched" } : r))
+      );
+      setFeedback(`Request ${reqId.slice(0, 8).toUpperCase()} marked as Dispatched.`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to update request.";
+      setFeedback(message);
+    }
   };
+
+  const pageTitle =
+    activeTab === "inventory"
+      ? "Blood Inventory"
+      : activeTab === "requests"
+        ? "Hospital Requests"
+        : activeTab === "donations"
+          ? "Donor Request"
+          : activeTab === "profile"
+            ? "Blood Bank Profile"
+            : activeTab === "alerts"
+              ? "Inventory Alert Settings"
+              : "Blood Bank Dashboard";
+
+  const pageSubtitle =
+    activeTab === "inventory"
+      ? "Manage blood group-wise stock levels and expiring units"
+      : activeTab === "requests"
+        ? "Review and dispatch incoming hospital blood requests"
+        : activeTab === "donations"
+          ? "Review registered blood donors available for donation"
+          : activeTab === "profile"
+            ? "View and update your registered blood bank details"
+            : activeTab === "alerts"
+              ? "Configure low-stock, expiry, and hospital request alerts"
+              : "Overview of blood stock, incoming requests, and transactions";
 
   return (
     <DashboardShell
-      title="Blood Bank Inventory Dashboard"
-      subtitle="Manage blood group-wise stock, incoming requests, and transactions"
+      title={pageTitle}
+      subtitle={pageSubtitle}
       roleLabel="Blood Bank Portal"
-      headerAction={
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRemoveExpired}
-          >
-            <Trash2 className="h-4 w-4 text-[#DC2626]" />
-            Remove Expired ({expiringUnits})
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => {
-              setModalMode("add");
-              setUnitsInput("5");
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            Add Blood Stock
-          </Button>
-        </div>
-      }
     >
       {feedback && (
         <Alert
@@ -160,7 +373,47 @@ export default function BloodBankDashboardPage() {
         />
       )}
 
-      {/* KPI Cards */}
+      {/* Blood Bank Profile & Inventory Alert Settings */}
+      {(activeTab === "profile" || activeTab === "alerts") && (
+        <div className="space-y-6">
+          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
+            <button
+              type="button"
+              onClick={() => router.push("/blood-bank-dashboard?tab=profile")}
+              className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                activeTab === "profile"
+                  ? "bg-[#C62828] text-white"
+                  : "text-slate-600 hover:text-[#1E293B]"
+              }`}
+            >
+              Blood Bank Profile
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push("/blood-bank-dashboard?tab=alerts")}
+              className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                activeTab === "alerts"
+                  ? "bg-[#C62828] text-white"
+                  : "text-slate-600 hover:text-[#1E293B]"
+              }`}
+            >
+              Inventory Alert Settings
+            </button>
+          </div>
+
+          {activeTab === "profile" && fullBankProfile ? (
+            <BloodBankProfileSection
+              profile={fullBankProfile}
+              onUpdated={(updated) => setFullBankProfile(updated)}
+            />
+          ) : (
+            <InventoryAlertSettingsSection bloodBankId={bloodBankId} />
+          )}
+        </div>
+      )}
+
+      {/* KPI Cards (Overview only) */}
+      {activeTab === "overview" && (
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardContent className="pt-6 flex items-center justify-between">
@@ -214,14 +467,16 @@ export default function BloodBankDashboardPage() {
           </CardContent>
         </Card>
       </div>
+      )}
 
       {/* Blood Group-wise Inventory Table & Visual Indicators */}
+      {activeTab === "overview" && (
       <Card className="mt-6">
         <CardHeader className="border-b border-slate-100 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle>Blood Group-Wise Inventory</CardTitle>
             <CardDescription>
-              Visual stock indicators and quick stock management (Sample Data)
+              Visual stock indicators and quick stock management
             </CardDescription>
           </div>
           <Button
@@ -313,10 +568,12 @@ export default function BloodBankDashboardPage() {
           </div>
         </CardContent>
       </Card>
+      )}
 
       {/* Incoming Requests + Recent Inventory Transactions */}
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <Card className="lg:col-span-6">
+        {(activeTab === "overview" || activeTab === "requests") && (
+        <Card className={activeTab === "requests" ? "lg:col-span-12" : "lg:col-span-6"}>
           <CardHeader className="border-b border-slate-100">
             <CardTitle>Incoming Blood Requests</CardTitle>
             <CardDescription>Hospital & patient requests awaiting dispatch</CardDescription>
@@ -363,7 +620,9 @@ export default function BloodBankDashboardPage() {
             ))}
           </CardContent>
         </Card>
+        )}
 
+        {activeTab === "overview" && (
         <Card className="lg:col-span-6">
           <CardHeader className="border-b border-slate-100">
             <CardTitle>Recent Inventory Transactions</CardTitle>
@@ -413,7 +672,62 @@ export default function BloodBankDashboardPage() {
             </div>
           </CardContent>
         </Card>
+        )}
       </div>
+
+      {/* Donor Requests (Donations Tab) */}
+      {activeTab === "donations" && (
+        <Card className="mt-6">
+          <CardHeader className="border-b border-slate-100">
+            <CardTitle>Donor Requests</CardTitle>
+            <CardDescription>
+              Registered blood donors available for donation ({donors.length} total)
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-5">
+            {donors.length === 0 ? (
+              <p className="text-sm text-slate-500">No donor requests found.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-100 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      <th className="pb-3 pr-4">Donor Name</th>
+                      <th className="pb-3 pr-4">Blood Group</th>
+                      <th className="pb-3 pr-4">Weight</th>
+                      <th className="pb-3 pr-4">City</th>
+                      <th className="pb-3 pr-4">Mobile</th>
+                      <th className="pb-3 text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {donors.map((donor) => (
+                      <tr key={donor.id} className="hover:bg-slate-50/70">
+                        <td className="py-3.5 pr-4 font-semibold text-[#1E293B]">
+                          {donor.fullName}
+                        </td>
+                        <td className="py-3.5 pr-4">
+                          <Badge variant="danger">{donor.bloodGroup}</Badge>
+                        </td>
+                        <td className="py-3.5 pr-4 text-slate-600">
+                          {donor.weight ? `${donor.weight} kg` : "—"}
+                        </td>
+                        <td className="py-3.5 pr-4 text-slate-600">{donor.city}</td>
+                        <td className="py-3.5 pr-4 text-slate-600">{donor.mobile}</td>
+                        <td className="py-3.5 text-right">
+                          <Badge variant={donor.available ? "success" : "neutral"}>
+                            {donor.available ? "Available" : "Unavailable"}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Add / Update Stock Modal */}
       <Modal
@@ -454,5 +768,19 @@ export default function BloodBankDashboardPage() {
         </form>
       </Modal>
     </DashboardShell>
+  );
+}
+
+export default function BloodBankDashboardPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] text-sm text-slate-500">
+          Loading BloodBank Dashboard...
+        </div>
+      }
+    >
+      <BloodBankDashboardContent />
+    </Suspense>
   );
 }

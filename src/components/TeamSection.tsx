@@ -46,7 +46,14 @@ export function TeamSection() {
 
   return (
     <section className="relative overflow-hidden border-t border-rose-100/70 bg-white py-20">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <Image
+        src="/assets/Pastel Blood Donation Healthcare Background.webp"
+        alt="Soft pastel healthcare team background"
+        fill
+        className="object-cover object-center opacity-45"
+      />
+      <div className="absolute inset-0 bg-white/55" />
+      <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-2xl text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-rose-200/80 bg-rose-50 px-4 py-1.5 text-xs font-semibold text-[#C62828] shadow-xs">
             <HeartHandshake className="h-3.5 w-3.5" />

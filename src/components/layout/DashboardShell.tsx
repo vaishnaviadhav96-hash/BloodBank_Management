@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -46,11 +46,59 @@ const hospitalSidebarItems = [
   { label: "AI Demand Prediction", href: "/ai-prediction", icon: BrainCircuit },
 ];
 
+const bloodBankSidebarItems = [
+  { label: "Blood Bank Dashboard", href: "/blood-bank-dashboard", icon: LayoutDashboard },
+  { label: "Hospital Request", href: "/blood-bank-dashboard?tab=requests", icon: AlertCircle },
+  { label: "Donor Request", href: "/blood-bank-dashboard?tab=donations", icon: HeartHandshake },
+  { label: "AI Demand Prediction", href: "/ai-prediction", icon: BrainCircuit },
+];
+
 const quickLinks = [
   { label: "Find Blood", href: "/find-blood", icon: Search },
   { label: "Emergency Request", href: "/emergency-request", icon: AlertCircle },
   { label: "Back to Home", href: "/", icon: Home },
 ];
+
+function SidebarNavLinks({
+  items,
+  pathname,
+  onNavigate,
+}: {
+  items: typeof adminSidebarItems;
+  pathname: string;
+  onNavigate: () => void;
+}) {
+  const searchParams = useSearchParams();
+  const currentTab = searchParams.get("tab");
+  const currentHref = currentTab ? `${pathname}?tab=${currentTab}` : pathname;
+
+  return (
+    <>
+      {items.map((item) => {
+        const Icon = item.icon;
+        const isActive = currentHref === item.href;
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={onNavigate}
+            className={cn(
+              "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+              isActive
+                ? "bg-red-50 text-[#C62828]"
+                : "text-slate-600 hover:bg-slate-100 hover:text-[#1E293B]"
+            )}
+          >
+            <Icon
+              className={cn("h-4 w-4", isActive ? "text-[#C62828]" : "text-slate-400")}
+            />
+            {item.label}
+          </Link>
+        );
+      })}
+    </>
+  );
+}
 
 export function DashboardShell({
   title,
@@ -60,10 +108,7 @@ export function DashboardShell({
   headerAction,
 }: DashboardShellProps) {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const router = useRouter();
-  const currentTab = searchParams.get("tab");
-  const currentHref = currentTab ? `${pathname}?tab=${currentTab}` : pathname;
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -71,7 +116,14 @@ export function DashboardShell({
     pathname.startsWith("/hospital-dashboard") ||
     pathname.startsWith("/dashboard") ||
     roleLabel.toLowerCase().includes("hospital");
-  const sidebarItems = isHospitalView ? hospitalSidebarItems : adminSidebarItems;
+  const isBloodBankView =
+    pathname.startsWith("/blood-bank") ||
+    roleLabel.toLowerCase().includes("blood bank");
+  const sidebarItems = isHospitalView
+    ? hospitalSidebarItems
+    : isBloodBankView
+      ? bloodBankSidebarItems
+      : adminSidebarItems;
 
   const handleLogout = async () => {
     try {
@@ -84,9 +136,8 @@ export function DashboardShell({
   };
 
   const SidebarContent = () => (
-    <div className="flex h-full flex-col justify-between bg-white border-r border-slate-200 px-4 py-5">
+    <div className="flex h-full flex-col justify-between border-r border-slate-200 bg-white px-4 py-6">
       <div>
-        {/* Brand */}
         <Link href="/" className="flex items-center gap-2.5 px-2 pb-5 border-b border-slate-100">
           <Image
             src="/images/vitaldrop-logo.jpg"
@@ -103,55 +154,50 @@ export function DashboardShell({
           </div>
         </Link>
 
-        {/* Dashboards */}
         <div className="mt-5">
           <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             Dashboards
           </p>
           <nav className="mt-2 space-y-1">
-            {sidebarItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = currentHref === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setSidebarOpen(false)}
-                  className={cn(
-                    "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-                    isActive
-                      ? "bg-red-50 text-[#C62828]"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-[#1E293B]"
-                  )}
-                >
-                  <Icon className={cn("h-4.5 w-4.5", isActive ? "text-[#C62828]" : "text-slate-400")} />
-                  {item.label}
-                </Link>
-              );
-            })}
+            <Suspense fallback={null}>
+              <SidebarNavLinks
+                items={sidebarItems}
+                pathname={pathname}
+                onNavigate={() => setSidebarOpen(false)}
+              />
+            </Suspense>
           </nav>
         </div>
 
-        {/* Quick Actions */}
         <div className="mt-6">
           <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             Quick Navigation
           </p>
           <nav className="mt-2 space-y-1">
-            {quickLinks.map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setSidebarOpen(false)}
-                  className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#1E293B]"
-                >
-                  <Icon className="h-4 w-4 text-slate-400" />
-                  {item.label}
-                </Link>
-              );
-            })}
+            {quickLinks
+              .filter((item) =>
+                isHospitalView
+                  ? item.href !== "/emergency-request"
+                  : item.href !== "/emergency-request" && item.href !== "/find-blood"
+              )
+              .map((item) => {
+                const Icon = item.icon;
+                const href =
+                  isHospitalView && item.href === "/find-blood"
+                    ? "/hospital-dashboard?tab=find-blood"
+                    : item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={href}
+                    onClick={() => setSidebarOpen(false)}
+                    className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-[#1E293B]"
+                  >
+                    <Icon className="h-4 w-4 text-slate-400" />
+                    {item.label}
+                  </Link>
+                );
+              })}
           </nav>
         </div>
       </div>
@@ -163,7 +209,13 @@ export function DashboardShell({
               type="button"
               onClick={() => {
                 setMenuOpen(false);
-                router.push("/admin-dashboard?tab=settings");
+                router.push(
+                  isHospitalView
+                    ? "/hospital-dashboard?tab=profile"
+                    : isBloodBankView
+                      ? "/blood-bank-dashboard?tab=profile"
+                      : "/admin-dashboard?tab=settings"
+                );
               }}
               className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-sm font-medium text-[#1E293B] hover:bg-slate-50 cursor-pointer"
             >
@@ -209,14 +261,12 @@ export function DashboardShell({
 
   return (
     <div className="flex min-h-screen bg-[#F8FAFC]">
-      {/* Desktop Sidebar */}
       <aside className="hidden lg:block lg:w-64 lg:shrink-0">
         <div className="sticky top-0 h-screen">
           <SidebarContent />
         </div>
       </aside>
 
-      {/* Mobile Sidebar Overlay */}
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
@@ -224,45 +274,39 @@ export function DashboardShell({
             onClick={() => setSidebarOpen(false)}
           />
           <div className="relative z-10 w-68 max-w-xs h-full">
-            <SidebarContent />
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
-              className="absolute right-3 top-4 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
+              className="absolute right-3 top-4 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
               aria-label="Close sidebar"
             >
               <X className="h-5 w-5" />
             </button>
+            <SidebarContent />
           </div>
         </div>
       )}
 
-      {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Topbar */}
-        <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm">
-          <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => setSidebarOpen(true)}
-                className="rounded-xl p-2 text-slate-600 hover:bg-slate-100 lg:hidden cursor-pointer"
-                aria-label="Open sidebar"
-              >
-                <Menu className="h-5 w-5" />
-              </button>
-              <div className="min-w-0">
-                <h1 className="truncate text-lg font-bold text-[#1E293B] sm:text-xl">{title}</h1>
-                {subtitle && (
-                  <p className="hidden truncate text-xs text-slate-500 sm:block">{subtitle}</p>
-                )}
-              </div>
+      <div className="flex flex-1 flex-col min-w-0">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-4 backdrop-blur-md sm:px-8">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+              aria-label="Open sidebar"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <div>
+              <h1 className="text-xl font-bold text-[#1E293B] sm:text-2xl">{title}</h1>
+              {subtitle && <p className="text-xs sm:text-sm text-slate-500">{subtitle}</p>}
             </div>
-            <div className="flex items-center gap-3 shrink-0">{headerAction}</div>
           </div>
+          {headerAction && <div>{headerAction}</div>}
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="flex-1 p-4 sm:p-8">{children}</main>
       </div>
     </div>
   );

@@ -11,8 +11,9 @@ import { Button } from "@/components/ui/Button";
 const navLinks = [
   { label: "Home", href: "/" },
   { label: "About", href: "/#about" },
-  { label: "Find Blood", href: "/find-blood" },
-  { label: "Blood Banks", href: "/#blood-banks" },
+  { label: "Services", href: "/#services" },
+  { label: "Contact", href: "/#contact" },
+  { label: "Tracking", href: "/tracking" },
 ];
 
 export function Navbar() {

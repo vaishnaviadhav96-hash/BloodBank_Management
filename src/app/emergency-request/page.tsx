@@ -1,5 +1,7 @@
 "use client";
 
+import { getSupabaseClient } from "@/lib/supabase";
+
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -77,14 +79,60 @@ function EmergencyRequestContent() {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
     setIsSubmitting(true);
-    setTimeout(() => {
+    try {
+      const supabase = getSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.user) {
+        setErrors({ form: "Please sign in first to submit a blood request." });
+        return;
+      }
+
+      const { data: hospital } = await supabase
+        .from("hospitals")
+        .select("id")
+        .eq("user_id", session.user.id)
+        .single();
+
+      const priority =
+        formData.urgency === "Critical"
+          ? "Critical"
+          : formData.urgency === "Urgent"
+            ? "High"
+            : "Standard";
+
+      const { data: inserted, error } = await supabase
+        .from("blood_requests")
+        .insert({
+          user_id: session.user.id,
+          hospital_id: hospital?.id ?? null,
+          patient_name: formData.patientName.trim(),
+          hospital_name: formData.hospitalName.trim(),
+          city: formData.city.trim(),
+          blood_group: formData.bloodGroup,
+          units_required: Number(formData.unitsRequired) || 1,
+          contact_phone: formData.contactNumber?.trim() || null,
+          priority,
+          status: "Pending",
+        })
+        .select("id")
+        .single();
+
+      if (error) throw error;
+      setSubmittedRequestId(inserted.id.slice(0, 8).toUpperCase());
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to submit blood request.";
+      setErrors({ form: message });
+    } finally {
       setIsSubmitting(false);
-      setSubmittedRequestId(`REQ-${Math.floor(1000 + Math.random() * 9000)}`);
-    }, 650);
+    }
   };
 
   return (
@@ -161,7 +209,7 @@ function EmergencyRequestContent() {
               <Alert
                 variant="danger"
                 title="Incomplete Emergency Form"
-                description="Please fill in all required fields accurately before submitting."
+                description={Object.values(errors).join(" ")}
                 className="mb-6"
               />
             )}
