@@ -33,12 +33,15 @@ import {
 import { NotificationSettingsSection } from "@/components/hospital/NotificationSettingsSection";
 
 interface HospitalDashboardProfile {
+  hospitalId: string | null;
+  userId: string;
   hospitalName: string;
   licenseId: string;
   email: string;
   mobile: string;
   location: string;
   verificationStatus: string;
+  verificationRemark: string | null;
 }
 
 interface LiveBloodRequest {
@@ -77,6 +80,10 @@ function HospitalDashboardContent() {
     Array<{ id: string; name: string; license: string; capacity: string }>
   >([]);
   const [loadingProfile, setLoadingProfile] = useState(true);
+  const [reuploadFile, setReuploadFile] = useState<File | null>(null);
+  const [reuploadError, setReuploadError] = useState<string | null>(null);
+  const [reuploadSuccess, setReuploadSuccess] = useState<string | null>(null);
+  const [isReuploading, setIsReuploading] = useState(false);
 
   useEffect(() => {
     const loadHospitalData = async () => {
@@ -100,7 +107,7 @@ function HospitalDashboardContent() {
           supabase
             .from("hospitals")
             .select(
-              "id, hospital_name, registration_license_id, licence_number, hospital_email, hospital_contact, blood_groups_available, licence_document_path, verification_status"
+              "id, hospital_name, registration_license_id, licence_number, hospital_email, hospital_contact, blood_groups_available, licence_document_path, verification_status, verification_remark"
             )
             .eq("user_id", session.user.id)
             .single(),
@@ -166,12 +173,15 @@ function HospitalDashboardContent() {
 
         const locationParts = [profile?.address, profile?.city].filter(Boolean);
         setHospitalProfile({
+          hospitalId: hospital?.id ?? null,
+          userId: session.user.id,
           hospitalName: hospital?.hospital_name ?? profile?.full_name ?? "Hospital Account",
           licenseId: hospital?.registration_license_id ?? hospital?.licence_number ?? "N/A",
           email: profile?.email ?? session.user.email ?? "N/A",
           mobile: profile?.mobile ?? "N/A",
           location: locationParts.length > 0 ? locationParts.join(", ") : "N/A",
           verificationStatus: hospital?.verification_status ?? "pending",
+          verificationRemark: hospital?.verification_remark ?? null,
         });
 
         setFullHospitalProfile({
@@ -211,6 +221,58 @@ function HospitalDashboardContent() {
   const filteredRequests = requests.filter(
     (r) => statusFilter === "All" || r.status === statusFilter
   );
+
+  const handleReuploadLicence = async () => {
+    if (!reuploadFile || !hospitalProfile?.hospitalId) return;
+    setIsReuploading(true);
+    setReuploadError(null);
+    setReuploadSuccess(null);
+    try {
+      const supabase = getSupabaseClient();
+      const safeName = reuploadFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const filePath = `${hospitalProfile.userId}/${Date.now()}-${safeName}`;
+      const { data: uploadData, error: uploadError } = await supabase.storage
+        .from("hospital-licences")
+        .upload(filePath, reuploadFile);
+
+      if (uploadError) throw uploadError;
+
+      const { error: updateError } = await supabase
+        .from("hospitals")
+        .update({
+          licence_document_path: uploadData.path,
+          verification_status: "pending",
+          verification_remark: null,
+        })
+        .eq("id", hospitalProfile.hospitalId);
+
+      if (updateError) throw updateError;
+
+      setHospitalProfile((prev) =>
+        prev ? { ...prev, verificationStatus: "pending", verificationRemark: null } : prev
+      );
+      setFullHospitalProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              licenceDocumentPath: uploadData.path,
+              verificationStatus: "pending",
+              verificationRemark: null,
+            }
+          : prev
+      );
+      setReuploadFile(null);
+      setReuploadSuccess(
+        "Hospital Operating Licence resubmitted successfully. Waiting for admin verification."
+      );
+    } catch (err) {
+      setReuploadError(
+        err instanceof Error ? err.message : "Failed to resubmit licence document."
+      );
+    } finally {
+      setIsReuploading(false);
+    }
+  };
 
   const pageTitle =
     activeTab === "donors"
@@ -253,6 +315,80 @@ function HospitalDashboardContent() {
         ) : undefined
       }
     >
+      {reuploadSuccess && (
+        <Alert
+          variant="success"
+          description={reuploadSuccess}
+          className="mb-6"
+          onDismiss={() => setReuploadSuccess(null)}
+        />
+      )}
+
+      {hospitalProfile?.verificationStatus?.toLowerCase() === "pending" && (
+        <Alert
+          variant="info"
+          title="Verification Pending"
+          description="Your Hospital Operating Licence is currently waiting for admin verification."
+          className="mb-6"
+        />
+      )}
+
+      {hospitalProfile?.verificationStatus?.toLowerCase() === "rejected" && (
+        <Card className="mb-6 border-red-200 bg-red-50/40">
+          <CardHeader>
+            <CardTitle className="text-[#C62828]">
+              Hospital Licence Verification Rejected
+            </CardTitle>
+            <CardDescription>
+              Reason: {hospitalProfile.verificationRemark ?? "Invalid licence document."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {reuploadError && (
+              <Alert variant="danger" description={reuploadError} />
+            )}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-[#1E293B] hover:bg-slate-50">
+                <span>Re-upload Hospital Operating Licence</span>
+                <input
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+                    if (!["jpg", "jpeg", "png", "pdf"].includes(ext)) {
+                      setReuploadError("Unsupported format. Please upload JPG, JPEG, PNG, or PDF.");
+                      return;
+                    }
+                    if (file.size > 5 * 1024 * 1024) {
+                      setReuploadError("File size exceeds 5 MB limit.");
+                      return;
+                    }
+                    setReuploadError(null);
+                    setReuploadFile(file);
+                  }}
+                />
+              </label>
+              {reuploadFile && (
+                <span className="text-xs font-medium text-slate-700">
+                  Selected: {reuploadFile.name}
+                </span>
+              )}
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={!reuploadFile || isReuploading}
+                onClick={handleReuploadLicence}
+              >
+                {isReuploading ? "Resubmitting..." : "Resubmit for Verification"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {activeTab === "profile" || activeTab === "notifications" ? (
         <div className="space-y-6">
           <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-xs">

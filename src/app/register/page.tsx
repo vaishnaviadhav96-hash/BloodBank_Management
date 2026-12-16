@@ -143,7 +143,7 @@ function RegisterFormContent() {
         nextErrors.hospitalLicenceNumber = "Hospital licence number is required.";
       }
       if (!licenceFile) {
-        nextErrors.licenceFile = "Please upload a valid hospital licence document.";
+        nextErrors.licenceFile = "Please upload a valid Hospital Operating Licence document.";
       }
     }
     if (role === "blood_bank") {
@@ -288,9 +288,15 @@ function RegisterFormContent() {
             Registration Form Validated
           </h2>
           <p className="mx-auto mt-2 max-w-lg text-sm text-slate-600">
-            Thank you, <span className="font-semibold text-[#1E293B]">{formData.fullName}</span>.
-            Your <span className="font-semibold capitalize">{role.replace("_", " ")}</span>{" "}
-            registration has been saved.
+            {role === "hospital" ? (
+              "Registration submitted successfully. Your document is waiting for admin verification."
+            ) : (
+              <>
+                Thank you, <span className="font-semibold text-[#1E293B]">{formData.fullName}</span>.
+                Your <span className="font-semibold capitalize">{role.replace("_", " ")}</span>{" "}
+                registration has been saved.
+              </>
+            )}
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link href="/dashboard">
@@ -555,7 +561,7 @@ function RegisterFormContent() {
                           Hospital Licence Verification
                         </h4>
                         <p className="mt-0.5 text-xs text-slate-500">
-                          Upload a clear and valid hospital registration or licence document for verification.
+                          Upload your valid Hospital Operating Licence issued by the competent authority.
                         </p>
                       </div>
 
@@ -571,7 +577,7 @@ function RegisterFormContent() {
 
                       <div>
                         <label className="mb-1.5 block text-sm font-medium text-[#1E293B]">
-                          Upload Hospital Licence Document <span className="text-[#C62828]">*</span>
+                          Upload Hospital Operating Licence <span className="text-[#C62828]">*</span>
                         </label>
 
                         {!licenceFile ? (

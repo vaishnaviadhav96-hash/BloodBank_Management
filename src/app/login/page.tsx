@@ -114,7 +114,7 @@ export default function LoginPage() {
           return;
         }
 
-        if (org?.verification_status === "rejected") {
+        if (role === "blood_bank" && org?.verification_status === "rejected") {
           await supabase.auth.signOut();
           setStatusMessage({
             type: "warning",
@@ -125,7 +125,7 @@ export default function LoginPage() {
           return;
         }
 
-        if (org?.verification_status !== "approved") {
+        if (role === "blood_bank" && org?.verification_status !== "approved") {
           await supabase.auth.signOut();
           setStatusMessage({
             type: "info",
