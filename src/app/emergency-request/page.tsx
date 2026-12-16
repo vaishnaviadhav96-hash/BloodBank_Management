@@ -101,9 +101,9 @@ function EmergencyRequestContent() {
         .single();
 
       const priority =
-        formData.urgency === "Critical"
+        formData.priority === "Critical"
           ? "Critical"
-          : formData.urgency === "Urgent"
+          : formData.priority === "High"
             ? "High"
             : "Standard";
 

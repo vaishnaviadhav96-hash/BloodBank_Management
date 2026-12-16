@@ -310,8 +310,8 @@ export default function TrackingPage() {
               >
                 {isSearching ? (
                   <>
-                    <LoadingSpinner size="sm" className="mr-2" />
-                    Searching Request...
+                    <LoadingSpinner />
+                    <span className="ml-2">Searching Request...</span>
                   </>
                 ) : (
                   <>

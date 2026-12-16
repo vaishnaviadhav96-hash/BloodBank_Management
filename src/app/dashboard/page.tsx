@@ -452,7 +452,7 @@ function HospitalDashboardContent() {
               <div className="space-y-4">
                 {filteredRequests.map((req) => {
                   const steps = ["Pending", "Matched", "Dispatched", "Completed"] as const;
-                  const currentIdx = steps.indexOf(req.status);
+                  const currentIdx = (steps as readonly string[]).indexOf(req.status);
                   return (
                     <div
                       key={req.id}

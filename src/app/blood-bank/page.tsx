@@ -51,6 +51,7 @@ function BloodBankDashboardContent() {
       unitsAvailable: 0,
       expiringSoon: 0,
       minThreshold: 10,
+      lastRestocked: "—",
     }))
   );
   const [transactions, setTransactions] = useState<InventoryTransaction[]>([]);
@@ -125,7 +126,7 @@ function BloodBankDashboardContent() {
             setBloodBankId(bank.id);
             const { data: invData } = await supabase
               .from("blood_inventory")
-              .select("blood_group, units, expiring_soon, threshold")
+              .select("blood_group, units, expiring_soon, threshold, updated_at")
               .eq("blood_bank_id", bank.id);
 
             if (invData && invData.length > 0) {
@@ -138,6 +139,9 @@ function BloodBankDashboardContent() {
                     unitsAvailable: row?.units ?? 0,
                     expiringSoon: row?.expiring_soon ?? 0,
                     minThreshold: row?.threshold ?? 10,
+                    lastRestocked: row?.updated_at
+                      ? new Date(row.updated_at).toLocaleDateString()
+                      : "—",
                   };
                 })
               );
