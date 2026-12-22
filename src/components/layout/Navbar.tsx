@@ -22,7 +22,7 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-4 sm:h-22 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:h-20 lg:h-22 sm:px-6 lg:px-8">
         {/* Brand Logo */}
         <Link href="/" className="flex items-center group shrink-0">
           <Image
@@ -31,7 +31,7 @@ export function Navbar() {
             width={360}
             height={100}
             priority
-            className="h-14 w-auto object-contain transition-transform group-hover:scale-[1.02] sm:h-18"
+            className="h-10 w-auto max-w-[200px] object-contain transition-transform group-hover:scale-[1.02] sm:h-14 sm:max-w-none lg:h-18"
           />
         </Link>
 

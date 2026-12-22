@@ -7,9 +7,9 @@ export function Footer() {
   return (
     <footer className="border-t border-slate-200 bg-white text-slate-600">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-6 sm:gap-8 lg:grid-cols-4">
           {/* Brand */}
-          <div>
+          <div className="col-span-2 lg:col-span-1">
             <Link href="/" className="inline-flex items-center">
               <Image
                 src="/images/vitaldrop-navbar-logo.png"
@@ -80,7 +80,7 @@ export function Footer() {
           </div>
 
           {/* Contact */}
-          <div>
+          <div className="col-span-2 lg:col-span-1">
             <h4 className="text-sm font-semibold text-[#1E293B]">Emergency & Contact</h4>
             <ul className="mt-3 space-y-3 text-sm">
               <li className="flex items-center gap-2.5">

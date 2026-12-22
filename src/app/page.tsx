@@ -116,13 +116,13 @@ export default function HomePage() {
           />
           <div className="absolute inset-0 bg-white/75 backdrop-blur-[1px]" />
           <div className="relative z-10 mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
-            <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
+            <div className="grid grid-cols-1 items-center gap-8 lg:gap-12 lg:grid-cols-12">
               <div className="lg:col-span-6">
                 <Badge variant="primary" className="mb-4 px-3 py-1 text-xs">
                   <Sparkles className="h-3.5 w-3.5" />
                   AI-Powered Emergency Healthcare Network
                 </Badge>
-                <h1 className="text-4xl font-extrabold tracking-tight text-[#1E293B] sm:text-5xl lg:text-[3.25rem] lg:leading-[1.12]">
+                <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#1E293B] sm:text-5xl lg:text-[3.25rem] lg:leading-[1.12]">
                   Every Drop Counts,{" "}
                   <span className="text-[#C62828]">Every Second Matters.</span>
                 </h1>
@@ -162,7 +162,7 @@ export default function HomePage() {
         {/* About Our Platform */}
         <section
           id="about"
-          className="relative overflow-hidden border-b border-rose-100/70 bg-white py-20"
+          className="relative overflow-hidden border-b border-rose-100/70 bg-white py-12 sm:py-20"
         >
           <Image
             src="/assets/Pastel Blood Donation Healthcare Background.webp"
@@ -177,7 +177,7 @@ export default function HomePage() {
           <div className="pointer-events-none absolute -right-16 bottom-16 h-64 w-64 rounded-full bg-red-200/25 blur-3xl animate-pulse" />
 
           <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
+            <div className="grid grid-cols-1 items-center gap-8 lg:gap-12 lg:grid-cols-12">
               <div className="lg:col-span-5">
                 <span className="inline-flex items-center gap-2 rounded-full border border-rose-200/80 bg-rose-50 px-3.5 py-1.5 text-xs font-semibold text-[#C62828]">
                   <Activity className="h-3.5 w-3.5" />
@@ -344,7 +344,7 @@ export default function HomePage() {
         {/* How It Works */}
         <section
           id="how-it-works"
-          className="relative overflow-hidden border-y border-rose-100/80 bg-white py-20"
+          className="relative overflow-hidden border-y border-rose-100/80 bg-white py-12 sm:py-20"
         >
           <Image
             src="/assets/Pastel Blood Donation Healthcare Background.webp"
@@ -497,7 +497,7 @@ export default function HomePage() {
         </section>
 
         {/* Blood Groups Quick Search */}
-        <section className="relative overflow-hidden border-b border-rose-100/70 bg-white py-20">
+        <section className="relative overflow-hidden border-b border-rose-100/70 bg-white py-12 sm:py-20">
           <Image
             src="/assets/Pastel Blood Donation Healthcare Background.webp"
             alt="Soft pastel healthcare blood group background"
@@ -618,7 +618,7 @@ export default function HomePage() {
         {/* Featured Blood Banks */}
 
         {/* Why Choose Us & 24/7 Emergency Support */}
-        <section className="relative overflow-hidden border-t border-rose-100/70 bg-white py-20">
+        <section className="relative overflow-hidden border-t border-rose-100/70 bg-white py-12 sm:py-20">
           <Image
             src="/assets/Pastel Blood Donation Healthcare Background.webp"
             alt="Soft pastel healthcare background"
@@ -784,7 +784,7 @@ export default function HomePage() {
       {/* Services Section */}
       <section
         id="services"
-        className="relative overflow-hidden border-y border-rose-100/80 bg-white py-20"
+        className="relative overflow-hidden border-y border-rose-100/80 bg-white py-12 sm:py-20"
       >
         <Image
           src="/assets/Pastel Blood Donation Healthcare Background.webp"
@@ -835,7 +835,7 @@ export default function HomePage() {
       {/* Contact Section */}
       <section
         id="contact"
-        className="relative overflow-hidden border-t border-rose-100/80 bg-white py-20"
+        className="relative overflow-hidden border-t border-rose-100/80 bg-white py-12 sm:py-20"
       >
         <Image
           src="/assets/Pastel Blood Donation Healthcare Background.webp"
