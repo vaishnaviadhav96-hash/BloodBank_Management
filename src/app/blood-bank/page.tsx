@@ -62,6 +62,7 @@ function BloodBankDashboardContent() {
       bloodGroup: string;
       weight: number | null;
       available: boolean;
+      availabilityStatus: "available" | "temporarily_unavailable" | "unavailable";
       mobile: string;
       city: string;
     }>
@@ -156,7 +157,7 @@ function BloodBankDashboardContent() {
             .order("created_at", { ascending: false }),
           supabase
             .from("donor_profiles")
-            .select("id, blood_group, weight, available, profiles(full_name, mobile, city)")
+            .select("id, blood_group, weight, available, availability_status, profiles(full_name, mobile, city)")
             .order("created_at", { ascending: false }),
         ]);
 
@@ -164,12 +165,25 @@ function BloodBankDashboardContent() {
           setDonors(
             donorsData.map((d) => {
               const p = Array.isArray(d.profiles) ? d.profiles[0] : d.profiles;
+              const rawStatus = d.availability_status;
+              const availabilityStatus:
+                | "available"
+                | "temporarily_unavailable"
+                | "unavailable" =
+                rawStatus === "unavailable" ||
+                rawStatus === "temporarily_unavailable" ||
+                rawStatus === "available"
+                  ? rawStatus
+                  : d.available
+                  ? "available"
+                  : "unavailable";
               return {
                 id: d.id,
                 fullName: p?.full_name ?? "Donor",
                 bloodGroup: d.blood_group,
                 weight: d.weight,
                 available: d.available,
+                availabilityStatus,
                 mobile: p?.mobile ?? "N/A",
                 city: p?.city ?? "N/A",
               };
@@ -196,6 +210,60 @@ function BloodBankDashboardContent() {
       }
     };
     loadRequests();
+
+    let supabaseChannel: ReturnType<ReturnType<typeof getSupabaseClient>["channel"]> | null =
+      null;
+    try {
+      const supabase = getSupabaseClient();
+      supabaseChannel = supabase
+        .channel("donor-profiles-realtime")
+        .on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "donor_profiles" },
+          (payload) => {
+            const updated = payload.new as {
+              id: string;
+              available?: boolean;
+              availability_status?: string;
+            };
+            const nextStatus:
+              | "available"
+              | "temporarily_unavailable"
+              | "unavailable" =
+              updated.availability_status === "unavailable" ||
+              updated.availability_status === "temporarily_unavailable" ||
+              updated.availability_status === "available"
+                ? updated.availability_status
+                : updated.available
+                ? "available"
+                : "unavailable";
+            setDonors((prev) =>
+              prev.map((d) =>
+                d.id === updated.id
+                  ? {
+                      ...d,
+                      available: updated.available ?? nextStatus === "available",
+                      availabilityStatus: nextStatus,
+                    }
+                  : d
+              )
+            );
+          }
+        )
+        .subscribe();
+    } catch {
+      // Ignore if Supabase is not configured
+    }
+
+    return () => {
+      if (supabaseChannel) {
+        try {
+          getSupabaseClient().removeChannel(supabaseChannel);
+        } catch {
+          // Ignore cleanup errors
+        }
+      }
+    };
   }, []);
 
   const [modalMode, setModalMode] = useState<"add" | "update" | null>(null);
@@ -685,7 +753,7 @@ function BloodBankDashboardContent() {
           <CardHeader className="border-b border-slate-100">
             <CardTitle>Donor Requests</CardTitle>
             <CardDescription>
-              Registered blood donors available for donation ({donors.length} total)
+              Registered blood donors and real-time availability status ({donors.length} total)
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-5">
@@ -719,8 +787,20 @@ function BloodBankDashboardContent() {
                         <td className="py-3.5 pr-4 text-slate-600">{donor.city}</td>
                         <td className="py-3.5 pr-4 text-slate-600">{donor.mobile}</td>
                         <td className="py-3.5 text-right">
-                          <Badge variant={donor.available ? "success" : "neutral"}>
-                            {donor.available ? "Available" : "Unavailable"}
+                          <Badge
+                            variant={
+                              donor.availabilityStatus === "available"
+                                ? "success"
+                                : donor.availabilityStatus === "temporarily_unavailable"
+                                ? "warning"
+                                : "danger"
+                            }
+                          >
+                            {donor.availabilityStatus === "available"
+                              ? "Available"
+                              : donor.availabilityStatus === "temporarily_unavailable"
+                              ? "Temporarily Unavailable"
+                              : "Unavailable"}
                           </Badge>
                         </td>
                       </tr>

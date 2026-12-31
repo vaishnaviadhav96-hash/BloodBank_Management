@@ -644,12 +644,6 @@ export default function HomePage() {
 
             <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
               {features.map((feat, idx) => {
-                const hrefs = [
-                  "/ai-prediction",
-                  "/emergency-request",
-                  "/find-blood",
-                  "/register?role=donor",
-                ];
                 return (
                   <Card
                     key={feat.title}
@@ -730,17 +724,10 @@ export default function HomePage() {
                         </p>
                       </div>
 
-                      <div className="mt-6 flex items-center justify-between pt-2">
+                      <div className="mt-6 flex items-center pt-2">
                         <div className="h-1 w-12 rounded-full bg-rose-100 overflow-hidden">
                           <div className="h-full w-7 rounded-full bg-[#C62828] transition-all duration-300 group-hover:w-12" />
                         </div>
-                        <Link
-                          href={hrefs[idx] || "/find-blood"}
-                          aria-label={`Explore ${feat.title}`}
-                          className="flex h-8 w-8 items-center justify-center rounded-full bg-rose-50 text-[#C62828] transition-all duration-300 group-hover:bg-[#C62828] group-hover:text-white"
-                        >
-                          <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
-                        </Link>
                       </div>
                     </CardContent>
                   </Card>

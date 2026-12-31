@@ -186,7 +186,9 @@ function EmergencyRequestContent() {
               <Link href="/dashboard">
                 <Button variant="primary">Track in User Dashboard</Button>
               </Link>
-              <Link href="/find-blood">
+              <Link
+                href={`/find-blood?group=${encodeURIComponent(formData.bloodGroup)}&city=${encodeURIComponent(formData.city)}`}
+              >
                 <Button variant="outline">Search Blood Banks</Button>
               </Link>
               <Button variant="ghost" onClick={() => setSubmittedRequestId(null)}>

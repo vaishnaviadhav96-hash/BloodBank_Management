@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -23,13 +23,24 @@ import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { Alert } from "@/components/ui/Alert";
-import { SAMPLE_BLOOD_BANKS } from "@/data/mockData";
+import { getSupabaseClient } from "@/lib/supabase";
 import {
   BLOOD_GROUPS,
   getAvailabilityBadgeVariant,
   getAvailabilityStatus,
 } from "@/lib/utils";
-import { BloodGroup } from "@/types";
+import { BloodBank, BloodGroup } from "@/types";
+
+const EMPTY_STOCK: Record<BloodGroup, number> = {
+  "A+": 0,
+  "A-": 0,
+  "B+": 0,
+  "B-": 0,
+  "AB+": 0,
+  "AB-": 0,
+  "O+": 0,
+  "O-": 0,
+};
 
 function FindBloodContent() {
   const searchParams = useSearchParams();
@@ -42,6 +53,105 @@ function FindBloodContent() {
   const [cityQuery, setCityQuery] = useState(initialCity);
   const [availabilityFilter, setAvailabilityFilter] = useState("all");
   const [isSearching, setIsSearching] = useState(false);
+  const [bloodBanks, setBloodBanks] = useState<BloodBank[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadRegisteredBloodBanks = async () => {
+      setIsLoading(true);
+      setLoadError(null);
+      try {
+        const supabase = getSupabaseClient();
+        const { data: banksData, error: banksError } = await supabase
+          .from("blood_banks")
+          .select(
+            "id, user_id, blood_bank_name, blood_bank_contact, blood_bank_email, verification_status, is_blocked"
+          )
+          .order("blood_bank_name", { ascending: true });
+
+        if (banksError) throw banksError;
+
+        const visibleBanks = (banksData ?? []).filter((b) => !b.is_blocked);
+        if (visibleBanks.length === 0) {
+          if (active) setBloodBanks([]);
+          return;
+        }
+
+        const userIds = Array.from(
+          new Set(visibleBanks.map((b) => b.user_id).filter(Boolean))
+        ) as string[];
+        const bankIds = visibleBanks.map((b) => b.id);
+
+        const [{ data: profilesData }, { data: inventoryData }] = await Promise.all([
+          userIds.length > 0
+            ? supabase
+                .from("profiles")
+                .select("id, address, city, mobile, email")
+                .in("id", userIds)
+            : Promise.resolve({ data: [] as Array<{ id: string; address: string | null; city: string | null; mobile: string | null; email: string | null }> }),
+          bankIds.length > 0
+            ? supabase
+                .from("blood_inventory")
+                .select("blood_bank_id, blood_group, units")
+                .in("blood_bank_id", bankIds)
+            : Promise.resolve({ data: [] as Array<{ blood_bank_id: string; blood_group: string; units: number }> }),
+        ]);
+
+        const profileMap = new Map(
+          (profilesData ?? []).map((p) => [p.id, p])
+        );
+        const stockMap = new Map<string, Record<BloodGroup, number>>();
+
+        for (const row of inventoryData ?? []) {
+          const current = stockMap.get(row.blood_bank_id) ?? { ...EMPTY_STOCK };
+          if (BLOOD_GROUPS.includes(row.blood_group as BloodGroup)) {
+            current[row.blood_group as BloodGroup] = row.units ?? 0;
+          }
+          stockMap.set(row.blood_bank_id, current);
+        }
+
+        const mapped: BloodBank[] = visibleBanks.map((b) => {
+          const profile = b.user_id ? profileMap.get(b.user_id) : undefined;
+          const city = profile?.city?.trim() || "";
+          const address = profile?.address?.trim() || city || "Address not provided";
+
+          return {
+            id: b.id,
+            name: b.blood_bank_name,
+            city,
+            address,
+            phone: b.blood_bank_contact?.trim() || profile?.mobile?.trim() || "Not provided",
+            email: b.blood_bank_email?.trim() || profile?.email?.trim() || "",
+            operatingHours: "24/7 Emergency Service",
+            verified: b.verification_status === "approved",
+            rating: 0,
+            distanceKm: 0,
+            lastUpdated: "Live",
+            stock: stockMap.get(b.id) ?? { ...EMPTY_STOCK },
+          };
+        });
+
+        if (active) setBloodBanks(mapped);
+      } catch (err) {
+        if (active) {
+          setLoadError(
+            err instanceof Error ? err.message : "Failed to load registered blood banks."
+          );
+          setBloodBanks([]);
+        }
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    };
+
+    loadRegisteredBloodBanks();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,7 +160,7 @@ function FindBloodContent() {
   };
 
   const results = useMemo(() => {
-    return SAMPLE_BLOOD_BANKS.filter((bank) => {
+    return bloodBanks.filter((bank) => {
       const units = bank.stock[selectedGroup];
       const status = getAvailabilityStatus(units);
 
@@ -68,19 +178,19 @@ function FindBloodContent() {
 
       return matchesCity && matchesAvailability;
     }).sort((a, b) => b.stock[selectedGroup] - a.stock[selectedGroup]);
-  }, [selectedGroup, cityQuery, availabilityFilter]);
+  }, [bloodBanks, selectedGroup, cityQuery, availabilityFilter]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <Badge variant="primary" className="mb-2">Sample Blood Directory</Badge>
+          <Badge variant="primary" className="mb-2">Registered Blood Directory</Badge>
           <h1 className="text-3xl font-bold tracking-tight text-[#1E293B]">
             Find Available Blood Units
           </h1>
           <p className="mt-1.5 text-sm text-slate-600">
-            Search verified blood banks by blood group, city, and current availability status.
+            Search registered blood banks by blood group, city, and current availability status.
           </p>
         </div>
         <Link href="/emergency-request">
@@ -91,11 +201,13 @@ function FindBloodContent() {
         </Link>
       </div>
 
-      <Alert
-        variant="info"
-        description="Demonstration Notice: Blood unit counts below are sample placeholder records for UI evaluation and do not reflect live hospital inventories."
-        className="mt-6"
-      />
+      {loadError && (
+        <Alert
+          variant="danger"
+          description={loadError}
+          className="mt-6"
+        />
+      )}
 
       {/* Search & Filters */}
       <Card className="mt-6">
@@ -176,12 +288,12 @@ function FindBloodContent() {
           </p>
         </div>
 
-        {isSearching ? (
-          <LoadingSpinner label="Searching blood bank network..." />
+        {isLoading || isSearching ? (
+          <LoadingSpinner label="Searching registered blood banks..." />
         ) : results.length === 0 ? (
           <EmptyState
-            title="No matching blood banks found"
-            description="Try clearing the city filter or selecting a different availability filter, or submit an emergency request to alert nearby donors."
+            title="No registered blood banks found"
+            description="Only registered blood banks are displayed here. Try clearing filters or submit an emergency request to alert nearby donors."
             action={
               <div className="flex gap-3">
                 <Button
