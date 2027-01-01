@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getSupabaseClient } from "@/lib/supabase";
+import { DashboardChatWidget } from "@/components/layout/DashboardChatWidget";
 
 interface DashboardShellProps {
   title: string;
@@ -119,6 +120,11 @@ export function DashboardShell({
   const isBloodBankView =
     pathname.startsWith("/blood-bank") ||
     roleLabel.toLowerCase().includes("blood bank");
+  const isAdminDashboard =
+    pathname.startsWith("/admin-dashboard") ||
+    pathname.startsWith("/admin") ||
+    roleLabel.toLowerCase().includes("administrator");
+  const showChatIcon = isAdminDashboard || isHospitalView || isBloodBankView;
   const sidebarItems = isHospitalView
     ? hospitalSidebarItems
     : isBloodBankView
@@ -308,6 +314,8 @@ export function DashboardShell({
 
         <main className="flex-1 p-4 sm:p-8">{children}</main>
       </div>
+
+      {showChatIcon && <DashboardChatWidget roleLabel={roleLabel} />}
     </div>
   );
 }

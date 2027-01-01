@@ -5,6 +5,7 @@ import { Building2, FileText, ShieldCheck, User, Pencil, Save, X } from "lucide-
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
 import { BLOOD_GROUPS } from "@/lib/utils";
@@ -20,6 +21,7 @@ export interface HospitalProfileData {
   hospitalContact: string;
   address: string;
   city: string;
+  bloodGroup: string;
   bloodGroupsAvailable: string[];
   authorizedName: string;
   authorizedEmail: string;
@@ -98,6 +100,7 @@ export function HospitalProfileSection({
             hospital_name: form.hospitalName.trim(),
             hospital_email: form.hospitalEmail.trim() || null,
             hospital_contact: form.hospitalContact.trim() || null,
+            blood_group: form.bloodGroup || null,
             blood_groups_available: form.bloodGroupsAvailable,
           })
           .eq("id", profile.hospitalId);
@@ -212,6 +215,14 @@ export function HospitalProfileSection({
               onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
             />
           </div>
+          <Select
+            label="Primary Blood Group"
+            value={form.bloodGroup}
+            disabled={!isEditing}
+            placeholder="Select blood group"
+            options={BLOOD_GROUPS.map((bg) => ({ label: bg, value: bg }))}
+            onChange={(e) => setForm((p) => ({ ...p, bloodGroup: e.target.value }))}
+          />
           <div className="sm:col-span-2">
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
               Blood Groups Available

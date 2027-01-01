@@ -28,7 +28,7 @@ import { Alert } from "@/components/ui/Alert";
 import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
 import { BLOOD_GROUPS, cn, validateEmail, validatePhone } from "@/lib/utils";
 import { getSupabaseClient } from "@/lib/supabase";
-import { UserRole } from "@/types";
+import { UserRole, BloodGroup } from "@/types";
 
 const roleOptions: Array<{
   id: UserRole;
@@ -134,7 +134,11 @@ function RegisterFormContent() {
     }
     if (!formData.address.trim()) nextErrors.address = "Address is required.";
     if (!formData.city.trim()) nextErrors.city = "City is required.";
-    if (!formData.bloodGroup) nextErrors.bloodGroup = "Please select a blood group.";
+    if (!formData.bloodGroup) {
+      nextErrors.bloodGroup = "Please select a blood group.";
+    } else if (!BLOOD_GROUPS.includes(formData.bloodGroup as BloodGroup)) {
+      nextErrors.bloodGroup = "Please select a valid blood group.";
+    }
 
     if (role === "hospital") {
       if (!formData.hospitalName.trim()) nextErrors.hospitalName = "Hospital name is required.";
@@ -218,6 +222,8 @@ function RegisterFormContent() {
           registration_license_id: formData.hospitalLicenseId.trim(),
           licence_number: formData.hospitalLicenceNumber.trim(),
           licence_document_path: licenceDocumentPath,
+          blood_group: formData.bloodGroup,
+          blood_groups_available: [formData.bloodGroup],
           verification_status: "pending",
         });
 

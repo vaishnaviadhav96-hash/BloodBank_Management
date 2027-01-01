@@ -107,7 +107,7 @@ function HospitalDashboardContent() {
           supabase
             .from("hospitals")
             .select(
-              "id, hospital_name, registration_license_id, licence_number, hospital_email, hospital_contact, blood_groups_available, licence_document_path, verification_status, verification_remark"
+              "id, hospital_name, registration_license_id, licence_number, hospital_email, hospital_contact, blood_group, blood_groups_available, licence_document_path, verification_status, verification_remark"
             )
             .eq("user_id", session.user.id)
             .single(),
@@ -194,6 +194,12 @@ function HospitalDashboardContent() {
           hospitalContact: hospital?.hospital_contact ?? profile?.mobile ?? "",
           address: profile?.address ?? "",
           city: profile?.city ?? "",
+          bloodGroup:
+            hospital?.blood_group ??
+            (Array.isArray(hospital?.blood_groups_available) &&
+            hospital.blood_groups_available.length > 0
+              ? hospital.blood_groups_available[0]
+              : ""),
           bloodGroupsAvailable: hospital?.blood_groups_available ?? [],
           authorizedName: profile?.full_name ?? "",
           authorizedEmail: profile?.email ?? session.user.email ?? "",
