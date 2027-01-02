@@ -81,7 +81,7 @@ function RegisterFormContent() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [registeredHospitals, setRegisteredHospitals] = useState<
-    Array<{ id: string; hospital_name: string }>
+    Array<{ id: string; hospital_name: string; registration_license_id: string }>
   >([]);
   const [registeredBloodBanks, setRegisteredBloodBanks] = useState<
     Array<{ id: string; blood_bank_name: string }>
@@ -91,22 +91,38 @@ function RegisterFormContent() {
     const loadRegisteredEntities = async () => {
       try {
         const supabase = getSupabaseClient();
-        const [{ data: hospitalsData }, { data: bloodBanksData }] = await Promise.all([
+        const [
+          { data: hospitalsData, error: hospitalsError },
+          { data: bloodBanksData, error: bloodBanksError },
+        ] = await Promise.all([
           supabase
             .from("hospitals")
-            .select("id, hospital_name")
+            .select("id, hospital_name, registration_license_id")
             .eq("verification_status", "approved")
-            .order("hospital_name"),
+            .neq("is_blocked", true)
+            .order("hospital_name", { ascending: true })
+            .order("registration_license_id", { ascending: true }),
           supabase
             .from("blood_banks")
             .select("id, blood_bank_name")
             .eq("verification_status", "approved")
-            .order("blood_bank_name"),
+            .neq("is_blocked", true)
+            .order("blood_bank_name", { ascending: true }),
         ]);
-        if (hospitalsData) setRegisteredHospitals(hospitalsData);
-        if (bloodBanksData) setRegisteredBloodBanks(bloodBanksData);
-      } catch {
-        // Ignore if Supabase env vars are not configured yet
+
+        if (hospitalsError) {
+          console.error("Failed to load hospitals:", hospitalsError.message);
+        } else if (hospitalsData) {
+          setRegisteredHospitals(hospitalsData);
+        }
+
+        if (bloodBanksError) {
+          console.error("Failed to load blood banks:", bloodBanksError.message);
+        } else if (bloodBanksData) {
+          setRegisteredBloodBanks(bloodBanksData);
+        }
+      } catch (err) {
+        console.error("Failed to load registered entities:", err);
       }
     };
     loadRegisteredEntities();
@@ -503,7 +519,7 @@ function RegisterFormContent() {
                       value={formData.preferredHospital}
                       onChange={(e) => updateField("preferredHospital", e.target.value)}
                       options={registeredHospitals.map((hospital) => ({
-                        label: hospital.hospital_name,
+                        label: `${hospital.hospital_name} (${hospital.registration_license_id})`,
                         value: hospital.id,
                       }))}
                     />

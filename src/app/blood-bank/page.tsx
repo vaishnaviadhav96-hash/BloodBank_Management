@@ -125,10 +125,18 @@ function BloodBankDashboardContent() {
 
           if (bank?.id) {
             setBloodBankId(bank.id);
-            const { data: invData } = await supabase
-              .from("blood_inventory")
-              .select("blood_group, units, expiring_soon, threshold, updated_at")
-              .eq("blood_bank_id", bank.id);
+            const [{ data: invData }, { data: txnData }] = await Promise.all([
+              supabase
+                .from("blood_inventory")
+                .select("blood_group, units, expiring_soon, threshold, updated_at")
+                .eq("blood_bank_id", bank.id),
+              supabase
+                .from("inventory_transactions")
+                .select("id, blood_group, transaction_type, units, actor, note, created_at")
+                .eq("blood_bank_id", bank.id)
+                .order("created_at", { ascending: false })
+                .limit(20),
+            ]);
 
             if (invData && invData.length > 0) {
               const map = new Map(invData.map((i) => [i.blood_group, i]));
@@ -145,6 +153,20 @@ function BloodBankDashboardContent() {
                       : "—",
                   };
                 })
+              );
+            }
+
+            if (txnData) {
+              setTransactions(
+                txnData.map((t) => ({
+                  id: t.id,
+                  timestamp: new Date(t.created_at).toLocaleString(),
+                  bloodGroup: t.blood_group as BloodGroup,
+                  type: t.transaction_type as InventoryTransaction["type"],
+                  units: t.units,
+                  actor: t.actor,
+                  note: t.note ?? "",
+                }))
               );
             }
           }
@@ -285,6 +307,21 @@ function BloodBankDashboardContent() {
     const nextUnits =
       modalMode === "add" ? (currentItem?.unitsAvailable ?? 0) + amount : amount;
 
+    const txnType: InventoryTransaction["type"] =
+      modalMode === "add" ? "Added" : "Adjusted";
+    const txnNote =
+      noteInput.trim() ||
+      (modalMode === "add" ? "Manual stock addition" : "Stock count updated");
+    let insertedTxn: InventoryTransaction = {
+      id: `TXN-${Math.floor(302 + Math.random() * 600)}`,
+      timestamp: new Date().toLocaleString(),
+      bloodGroup: selectedGroup,
+      type: txnType,
+      units: amount,
+      actor: "Blood Bank Manager",
+      note: txnNote,
+    };
+
     if (bloodBankId) {
       try {
         const supabase = getSupabaseClient();
@@ -300,6 +337,27 @@ function BloodBankDashboardContent() {
           { onConflict: "blood_bank_id,blood_group" }
         );
         if (error) throw error;
+
+        const { data: txnRow, error: txnError } = await supabase
+          .from("inventory_transactions")
+          .insert({
+            blood_bank_id: bloodBankId,
+            blood_group: selectedGroup,
+            transaction_type: txnType,
+            units: amount,
+            actor: "Blood Bank Manager",
+            note: txnNote,
+          })
+          .select("id, created_at")
+          .single();
+
+        if (!txnError && txnRow) {
+          insertedTxn = {
+            ...insertedTxn,
+            id: txnRow.id,
+            timestamp: new Date(txnRow.created_at).toLocaleString(),
+          };
+        }
       } catch (err) {
         setFeedback(err instanceof Error ? err.message : "Failed to save stock.");
         return;
@@ -317,19 +375,7 @@ function BloodBankDashboardContent() {
       })
     );
 
-    const newTxn: InventoryTransaction = {
-      id: `TXN-${Math.floor(302 + Math.random() * 600)}`,
-      timestamp: "Just now",
-      bloodGroup: selectedGroup,
-      type: modalMode === "add" ? "Added" : "Adjusted",
-      units: amount,
-      actor: "Blood Bank Manager",
-      note:
-        noteInput.trim() ||
-        (modalMode === "add" ? "Manual stock addition" : "Stock count updated"),
-    };
-
-    setTransactions((prev) => [newTxn, ...prev]);
+    setTransactions((prev) => [insertedTxn, ...prev]);
     setFeedback(
       `${modalMode === "add" ? "Added" : "Updated"} ${selectedGroup} stock (${amount} units).`
     );
@@ -349,6 +395,17 @@ function BloodBankDashboardContent() {
       expiringSoon: 0,
     }));
 
+    const expiredNote = `Cleared ${expiringUnits} expiring units across blood groups`;
+    let expiredTxn: InventoryTransaction = {
+      id: `TXN-${Math.floor(302 + Math.random() * 600)}`,
+      timestamp: new Date().toLocaleString(),
+      bloodGroup: "O+",
+      type: "Expired Removed",
+      units: expiringUnits,
+      actor: "Lab QA Officer",
+      note: expiredNote,
+    };
+
     if (bloodBankId) {
       try {
         const supabase = getSupabaseClient();
@@ -364,6 +421,27 @@ function BloodBankDashboardContent() {
           { onConflict: "blood_bank_id,blood_group" }
         );
         if (error) throw error;
+
+        const { data: txnRow, error: txnError } = await supabase
+          .from("inventory_transactions")
+          .insert({
+            blood_bank_id: bloodBankId,
+            blood_group: "O+",
+            transaction_type: "Expired Removed",
+            units: expiringUnits,
+            actor: "Lab QA Officer",
+            note: expiredNote,
+          })
+          .select("id, created_at")
+          .single();
+
+        if (!txnError && txnRow) {
+          expiredTxn = {
+            ...expiredTxn,
+            id: txnRow.id,
+            timestamp: new Date(txnRow.created_at).toLocaleString(),
+          };
+        }
       } catch (err) {
         setFeedback(err instanceof Error ? err.message : "Failed to remove expired units.");
         return;
@@ -371,17 +449,7 @@ function BloodBankDashboardContent() {
     }
 
     setInventory(updatedInventory);
-
-    const newTxn: InventoryTransaction = {
-      id: `TXN-${Math.floor(302 + Math.random() * 600)}`,
-      timestamp: "Just now",
-      bloodGroup: "O+",
-      type: "Expired Removed",
-      units: expiringUnits,
-      actor: "Lab QA Officer",
-      note: `Cleared ${expiringUnits} expiring units across blood groups`,
-    };
-    setTransactions((prev) => [newTxn, ...prev]);
+    setTransactions((prev) => [expiredTxn, ...prev]);
     setFeedback(`Removed ${expiringUnits} expiring units from active inventory.`);
   };
 
@@ -712,33 +780,41 @@ function BloodBankDashboardContent() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {transactions.map((txn) => (
-                    <tr key={txn.id}>
-                      <td className="py-3 pr-2">
-                        <p className="text-xs font-medium text-[#1E293B]">{txn.timestamp}</p>
-                        <p className="text-[11px] text-slate-400">{txn.note}</p>
-                      </td>
-                      <td className="py-3 px-2 font-bold text-[#C62828]">
-                        {txn.bloodGroup}
-                      </td>
-                      <td className="py-3 px-2">
-                        <Badge
-                          variant={
-                            txn.type === "Added"
-                              ? "success"
-                              : txn.type === "Expired Removed"
-                              ? "danger"
-                              : "info"
-                          }
-                        >
-                          {txn.type}
-                        </Badge>
-                      </td>
-                      <td className="py-3 pl-2 text-right font-semibold text-[#1E293B]">
-                        {txn.type === "Added" ? `+${txn.units}` : txn.units}
+                  {transactions.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="py-8 text-center text-xs text-slate-400">
+                        No inventory transactions recorded yet. Use Update Stock Level or Add Stock to log changes.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    transactions.map((txn) => (
+                      <tr key={txn.id}>
+                        <td className="py-3 pr-2">
+                          <p className="text-xs font-medium text-[#1E293B]">{txn.timestamp}</p>
+                          <p className="text-[11px] text-slate-400">{txn.note}</p>
+                        </td>
+                        <td className="py-3 px-2 font-bold text-[#C62828]">
+                          {txn.bloodGroup}
+                        </td>
+                        <td className="py-3 px-2">
+                          <Badge
+                            variant={
+                              txn.type === "Added"
+                                ? "success"
+                                : txn.type === "Expired Removed"
+                                ? "danger"
+                                : "info"
+                            }
+                          >
+                            {txn.type}
+                          </Badge>
+                        </td>
+                        <td className="py-3 pl-2 text-right font-semibold text-[#1E293B]">
+                          {txn.type === "Added" ? `+${txn.units}` : txn.units}
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>

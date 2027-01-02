@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Loader2, Send, X } from "lucide-react";
+import { getSupabaseClient } from "@/lib/supabase";
 
 interface ChatMessage {
   id: string;
@@ -57,9 +58,25 @@ export function DashboardChatWidget({ roleLabel }: DashboardChatWidgetProps) {
     setIsSending(true);
 
     try {
+      let accessToken: string | null = null;
+      try {
+        const supabase = getSupabaseClient();
+        const { data: sessionData } = await supabase.auth.getSession();
+        accessToken = sessionData.session?.access_token ?? null;
+      } catch {
+        // Proceed without token if session lookup fails; server still enforces RLS
+      }
+
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (accessToken) {
+        headers.Authorization = `Bearer ${accessToken}`;
+      }
+
       const response = await fetch("/api/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({
           roleLabel,
           messages: nextMessages.map((m) => ({
