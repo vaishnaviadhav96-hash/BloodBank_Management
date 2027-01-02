@@ -100,8 +100,11 @@ export interface InventoryTransaction {
   id: string;
   timestamp: string;
   bloodGroup: BloodGroup;
-  type: "Added" | "Dispatched" | "Expired Removed" | "Adjusted";
+  type: "Added" | "Issued" | "Dispatched" | "Expired Removed" | "Adjusted";
   units: number;
+  quantityDelta?: number;
+  balanceAfter?: number;
+  referenceId?: string;
   actor: string;
   note: string;
 }

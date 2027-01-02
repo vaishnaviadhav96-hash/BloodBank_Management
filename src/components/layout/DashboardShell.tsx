@@ -19,6 +19,7 @@ import {
   UserPlus,
   Settings,
   ChevronUp,
+  Droplet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -42,6 +43,7 @@ const adminSidebarItems = [
 
 const hospitalSidebarItems = [
   { label: "Hospital Dashboard", href: "/hospital-dashboard", icon: LayoutDashboard },
+  { label: "Blood Inventory", href: "/hospital-dashboard?tab=inventory", icon: Droplet },
   { label: "Donor", href: "/hospital-dashboard?tab=donors", icon: HeartHandshake },
   { label: "Request to Blood", href: "/hospital-dashboard?tab=requests", icon: AlertCircle },
   { label: "AI Demand Prediction", href: "/ai-prediction", icon: BrainCircuit },
@@ -49,6 +51,7 @@ const hospitalSidebarItems = [
 
 const bloodBankSidebarItems = [
   { label: "Blood Bank Dashboard", href: "/blood-bank-dashboard", icon: LayoutDashboard },
+  { label: "Blood Inventory", href: "/blood-bank-dashboard?tab=inventory", icon: Droplet },
   { label: "Hospital Request", href: "/blood-bank-dashboard?tab=requests", icon: AlertCircle },
   { label: "Donor Request", href: "/blood-bank-dashboard?tab=donations", icon: HeartHandshake },
   { label: "AI Demand Prediction", href: "/ai-prediction", icon: BrainCircuit },

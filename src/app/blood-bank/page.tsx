@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   Droplet,
   Plus,
+  Minus,
   Trash2,
   AlertTriangle,
   CheckCircle2,
@@ -38,6 +39,12 @@ import {
   BloodBankProfileSection,
 } from "@/components/blood-bank/BloodBankProfileSection";
 import { InventoryAlertSettingsSection } from "@/components/blood-bank/InventoryAlertSettingsSection";
+import {
+  DonorVerificationSection,
+  DonorWorkflowStatus,
+  DonationRecordItem,
+  ManagedDonor,
+} from "@/components/blood-bank/DonorVerificationSection";
 
 function BloodBankDashboardContent() {
   const router = useRouter();
@@ -55,18 +62,8 @@ function BloodBankDashboardContent() {
     }))
   );
   const [transactions, setTransactions] = useState<InventoryTransaction[]>([]);
-  const [donors, setDonors] = useState<
-    Array<{
-      id: string;
-      fullName: string;
-      bloodGroup: string;
-      weight: number | null;
-      available: boolean;
-      availabilityStatus: "available" | "temporarily_unavailable" | "unavailable";
-      mobile: string;
-      city: string;
-    }>
-  >([]);
+  const [donors, setDonors] = useState<ManagedDonor[]>([]);
+  const [donationRecords, setDonationRecords] = useState<DonationRecordItem[]>([]);
   const [requests, setRequests] = useState<
     Array<{
       id: string;
@@ -132,10 +129,12 @@ function BloodBankDashboardContent() {
                 .eq("blood_bank_id", bank.id),
               supabase
                 .from("inventory_transactions")
-                .select("id, blood_group, transaction_type, units, actor, note, created_at")
+                .select(
+                  "id, blood_group, transaction_type, units, quantity_delta, balance_after, reference_id, actor, note, created_at"
+                )
                 .eq("blood_bank_id", bank.id)
                 .order("created_at", { ascending: false })
-                .limit(20),
+                .limit(25),
             ]);
 
             if (invData && invData.length > 0) {
@@ -164,6 +163,9 @@ function BloodBankDashboardContent() {
                   bloodGroup: t.blood_group as BloodGroup,
                   type: t.transaction_type as InventoryTransaction["type"],
                   units: t.units,
+                  quantityDelta: t.quantity_delta ?? undefined,
+                  balanceAfter: t.balance_after ?? undefined,
+                  referenceId: t.reference_id ?? undefined,
                   actor: t.actor,
                   note: t.note ?? "",
                 }))
@@ -172,42 +174,97 @@ function BloodBankDashboardContent() {
           }
         }
 
-        const [{ data }, { data: donorsData }] = await Promise.all([
+        const [{ data }, { data: donorsData }, { data: recordsData }] = await Promise.all([
           supabase
             .from("blood_requests")
             .select("id, patient_name, hospital_name, city, blood_group, units_required, priority, status")
             .order("created_at", { ascending: false }),
           supabase
             .from("donor_profiles")
-            .select("id, blood_group, weight, available, availability_status, profiles(full_name, mobile, city)")
+            .select(
+              "id, blood_group, weight, available, availability_status, last_donation_date, eligibility_status, profiles(full_name, email, mobile, city)"
+            )
             .order("created_at", { ascending: false }),
+          supabase
+            .from("donation_records")
+            .select(
+              "id, donor_profile_id, blood_group, donation_date, blood_bag_id, quantity_ml, units_credited, medical_screening_result, collection_status, verified_by, inventory_added, notes, created_at, donor_profiles(profiles(full_name))"
+            )
+            .order("donation_date", { ascending: false })
+            .order("created_at", { ascending: false })
+            .limit(100),
         ]);
 
+        const validWorkflowStatuses: DonorWorkflowStatus[] = [
+          "available",
+          "request_sent",
+          "confirmed",
+          "donation_completed",
+          "temporarily_unavailable",
+          "deferred",
+          "unavailable",
+        ];
+
+        const donorNameMap = new Map<string, string>();
         if (donorsData) {
           setDonors(
             donorsData.map((d) => {
               const p = Array.isArray(d.profiles) ? d.profiles[0] : d.profiles;
-              const rawStatus = d.availability_status;
-              const availabilityStatus:
-                | "available"
-                | "temporarily_unavailable"
-                | "unavailable" =
-                rawStatus === "unavailable" ||
-                rawStatus === "temporarily_unavailable" ||
-                rawStatus === "available"
+              const name = p?.full_name ?? "Donor";
+              donorNameMap.set(d.id, name);
+              const rawStatus = d.availability_status as DonorWorkflowStatus;
+              const availabilityStatus: DonorWorkflowStatus =
+                validWorkflowStatuses.includes(rawStatus)
                   ? rawStatus
                   : d.available
                   ? "available"
                   : "unavailable";
               return {
                 id: d.id,
-                fullName: p?.full_name ?? "Donor",
-                bloodGroup: d.blood_group,
+                fullName: name,
+                bloodGroup: d.blood_group as BloodGroup,
                 weight: d.weight,
                 available: d.available,
                 availabilityStatus,
+                lastDonationDate: d.last_donation_date ?? null,
+                eligibilityStatus: d.eligibility_status ?? null,
                 mobile: p?.mobile ?? "N/A",
+                email: p?.email ?? "",
                 city: p?.city ?? "N/A",
+              };
+            })
+          );
+        }
+
+        if (recordsData) {
+          setDonationRecords(
+            recordsData.map((r) => {
+              const dp = Array.isArray(r.donor_profiles)
+                ? r.donor_profiles[0]
+                : r.donor_profiles;
+              const prof = dp?.profiles
+                ? Array.isArray(dp.profiles)
+                  ? dp.profiles[0]
+                  : dp.profiles
+                : null;
+              return {
+                id: r.id,
+                donorProfileId: r.donor_profile_id,
+                donorName:
+                  (prof as { full_name?: string } | null)?.full_name ??
+                  donorNameMap.get(r.donor_profile_id) ??
+                  "Donor",
+                bloodGroup: r.blood_group as BloodGroup,
+                donationDate: r.donation_date,
+                bloodBagId: r.blood_bag_id,
+                quantityMl: r.quantity_ml,
+                unitsCredited: r.units_credited,
+                medicalScreeningResult: r.medical_screening_result as DonationRecordItem["medicalScreeningResult"],
+                collectionStatus: r.collection_status as DonationRecordItem["collectionStatus"],
+                verifiedBy: r.verified_by,
+                inventoryAdded: r.inventory_added,
+                notes: r.notes ?? null,
+                createdAt: r.created_at,
               };
             })
           );
@@ -247,18 +304,23 @@ function BloodBankDashboardContent() {
               id: string;
               available?: boolean;
               availability_status?: string;
+              last_donation_date?: string | null;
             };
-            const nextStatus:
-              | "available"
-              | "temporarily_unavailable"
-              | "unavailable" =
-              updated.availability_status === "unavailable" ||
-              updated.availability_status === "temporarily_unavailable" ||
-              updated.availability_status === "available"
-                ? updated.availability_status
-                : updated.available
-                ? "available"
-                : "unavailable";
+            const validStatuses: DonorWorkflowStatus[] = [
+              "available",
+              "request_sent",
+              "confirmed",
+              "donation_completed",
+              "temporarily_unavailable",
+              "deferred",
+              "unavailable",
+            ];
+            const raw = updated.availability_status as DonorWorkflowStatus;
+            const nextStatus: DonorWorkflowStatus = validStatuses.includes(raw)
+              ? raw
+              : updated.available
+              ? "available"
+              : "unavailable";
             setDonors((prev) =>
               prev.map((d) =>
                 d.id === updated.id
@@ -266,6 +328,10 @@ function BloodBankDashboardContent() {
                       ...d,
                       available: updated.available ?? nextStatus === "available",
                       availabilityStatus: nextStatus,
+                      lastDonationDate:
+                        updated.last_donation_date !== undefined
+                          ? updated.last_donation_date
+                          : d.lastDonationDate,
                     }
                   : d
               )
@@ -288,11 +354,43 @@ function BloodBankDashboardContent() {
     };
   }, []);
 
-  const [modalMode, setModalMode] = useState<"add" | "update" | null>(null);
+  const [modalMode, setModalMode] = useState<"add" | "issue" | "update" | null>(null);
   const [selectedGroup, setSelectedGroup] = useState<BloodGroup>("O+");
   const [unitsInput, setUnitsInput] = useState("5");
   const [noteInput, setNoteInput] = useState("");
+  const [modalRefId, setModalRefId] = useState<string>("");
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [isSavingStock, setIsSavingStock] = useState(false);
+  const [dispatchingRequestId, setDispatchingRequestId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  const openStockModal = (
+    mode: "add" | "issue" | "update",
+    group?: BloodGroup,
+    initialUnits?: string
+  ) => {
+    const targetGroup = group ?? selectedGroup;
+    setSelectedGroup(targetGroup);
+    setModalMode(mode);
+    setModalError(null);
+    setNoteInput("");
+    setModalRefId(
+      `TXN-${Date.now().toString(36).toUpperCase()}-${Math.random()
+        .toString(36)
+        .slice(2, 6)
+        .toUpperCase()}`
+    );
+    if (initialUnits !== undefined) {
+      setUnitsInput(initialUnits);
+    } else if (mode === "add") {
+      setUnitsInput("5");
+    } else if (mode === "issue") {
+      setUnitsInput("1");
+    } else {
+      const existing = inventory.find((i) => i.bloodGroup === targetGroup);
+      setUnitsInput(String(existing?.unitsAvailable ?? 0));
+    }
+  };
 
   const totalUnits = inventory.reduce((sum, item) => sum + item.unitsAvailable, 0);
   const expiringUnits = inventory.reduce((sum, item) => sum + item.expiringSoon, 0);
@@ -302,173 +400,291 @@ function BloodBankDashboardContent() {
 
   const handleSaveStock = async (e: React.FormEvent) => {
     e.preventDefault();
-    const amount = Math.max(0, Number(unitsInput) || 0);
-    const currentItem = inventory.find((i) => i.bloodGroup === selectedGroup);
-    const nextUnits =
-      modalMode === "add" ? (currentItem?.unitsAvailable ?? 0) + amount : amount;
+    if (isSavingStock || !modalMode) return;
 
-    const txnType: InventoryTransaction["type"] =
-      modalMode === "add" ? "Added" : "Adjusted";
-    const txnNote =
-      noteInput.trim() ||
-      (modalMode === "add" ? "Manual stock addition" : "Stock count updated");
-    let insertedTxn: InventoryTransaction = {
-      id: `TXN-${Math.floor(302 + Math.random() * 600)}`,
-      timestamp: new Date().toLocaleString(),
-      bloodGroup: selectedGroup,
-      type: txnType,
-      units: amount,
-      actor: "Blood Bank Manager",
-      note: txnNote,
-    };
-
-    if (bloodBankId) {
-      try {
-        const supabase = getSupabaseClient();
-        const { error } = await supabase.from("blood_inventory").upsert(
-          {
-            blood_bank_id: bloodBankId,
-            blood_group: selectedGroup,
-            units: nextUnits,
-            expiring_soon: currentItem?.expiringSoon ?? 0,
-            threshold: currentItem?.minThreshold ?? 10,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: "blood_bank_id,blood_group" }
-        );
-        if (error) throw error;
-
-        const { data: txnRow, error: txnError } = await supabase
-          .from("inventory_transactions")
-          .insert({
-            blood_bank_id: bloodBankId,
-            blood_group: selectedGroup,
-            transaction_type: txnType,
-            units: amount,
-            actor: "Blood Bank Manager",
-            note: txnNote,
-          })
-          .select("id, created_at")
-          .single();
-
-        if (!txnError && txnRow) {
-          insertedTxn = {
-            ...insertedTxn,
-            id: txnRow.id,
-            timestamp: new Date(txnRow.created_at).toLocaleString(),
-          };
-        }
-      } catch (err) {
-        setFeedback(err instanceof Error ? err.message : "Failed to save stock.");
-        return;
-      }
+    const amount = Math.floor(Number(unitsInput));
+    if (!Number.isFinite(amount) || amount < 0) {
+      setModalError("Please enter a valid non-negative whole number of units.");
+      return;
     }
 
-    setInventory((prev) =>
-      prev.map((item) => {
-        if (item.bloodGroup !== selectedGroup) return item;
-        return {
-          ...item,
-          unitsAvailable: nextUnits,
-          lastRestocked: new Date().toISOString().slice(0, 10),
-        };
-      })
-    );
+    if ((modalMode === "add" || modalMode === "issue") && amount <= 0) {
+      setModalError("Please enter at least 1 unit.");
+      return;
+    }
 
-    setTransactions((prev) => [insertedTxn, ...prev]);
-    setFeedback(
-      `${modalMode === "add" ? "Added" : "Updated"} ${selectedGroup} stock (${amount} units).`
-    );
-    setModalMode(null);
-    setNoteInput("");
+    const currentItem = inventory.find((i) => i.bloodGroup === selectedGroup);
+    const currentUnits = currentItem?.unitsAvailable ?? 0;
+
+    if (modalMode === "issue" && amount > currentUnits) {
+      setModalError(
+        `Insufficient stock: only ${currentUnits} unit(s) of ${selectedGroup} available.`
+      );
+      return;
+    }
+
+    const txnType: InventoryTransaction["type"] =
+      modalMode === "add" ? "Added" : modalMode === "issue" ? "Issued" : "Adjusted";
+    const txnNote =
+      noteInput.trim() ||
+      (modalMode === "add"
+        ? "Manual stock addition"
+        : modalMode === "issue"
+        ? "Blood units issued"
+        : "Stock count updated");
+
+    if (!bloodBankId) {
+      setModalError("Blood bank profile is not loaded yet. Please refresh and try again.");
+      return;
+    }
+
+    setIsSavingStock(true);
+    setModalError(null);
+
+    try {
+      const supabase = getSupabaseClient();
+      const { data: rpcResult, error: rpcError } = await supabase.rpc(
+        "record_inventory_movement",
+        {
+          p_blood_bank_id: bloodBankId,
+          p_blood_group: selectedGroup,
+          p_transaction_type: txnType,
+          p_units: amount,
+          p_reference_id: modalRefId || null,
+          p_actor: "Blood Bank Manager",
+          p_note: txnNote,
+        }
+      );
+
+      if (rpcError) throw rpcError;
+
+      const result = rpcResult as {
+        duplicate?: boolean;
+        transaction_id: string;
+        blood_group: BloodGroup;
+        transaction_type: InventoryTransaction["type"];
+        units: number;
+        quantity_delta: number;
+        balance_after: number;
+        reference_id: string;
+        actor: string;
+        note: string;
+        created_at: string;
+        units_available: number;
+        expiring_soon: number;
+        threshold: number;
+      };
+
+      setInventory((prev) =>
+        prev.map((item) => {
+          if (item.bloodGroup !== result.blood_group) return item;
+          return {
+            ...item,
+            unitsAvailable: result.units_available,
+            expiringSoon: result.expiring_soon,
+            minThreshold: result.threshold,
+            lastRestocked: new Date(result.created_at).toISOString().slice(0, 10),
+          };
+        })
+      );
+
+      if (!result.duplicate) {
+        const savedTxn: InventoryTransaction = {
+          id: result.transaction_id,
+          timestamp: new Date(result.created_at).toLocaleString(),
+          bloodGroup: result.blood_group,
+          type: result.transaction_type,
+          units: result.units,
+          quantityDelta: result.quantity_delta,
+          balanceAfter: result.balance_after,
+          referenceId: result.reference_id,
+          actor: result.actor,
+          note: result.note ?? txnNote,
+        };
+        setTransactions((prev) => [savedTxn, ...prev]);
+      }
+
+      setFeedback(
+        result.duplicate
+          ? `Transaction ${result.reference_id} was already recorded (duplicate prevented).`
+          : modalMode === "add"
+          ? `Added ${amount} unit(s) to ${selectedGroup}. Available balance: ${result.units_available} units.`
+          : modalMode === "issue"
+          ? `Issued ${amount} unit(s) of ${selectedGroup}. Remaining balance: ${result.units_available} units.`
+          : `Updated ${selectedGroup} stock to ${result.units_available} units.`
+      );
+      setModalMode(null);
+      setNoteInput("");
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : "Failed to save stock movement.");
+    } finally {
+      setIsSavingStock(false);
+    }
   };
 
   const handleRemoveExpired = async () => {
-    if (expiringUnits === 0) {
+    if (isSavingStock) return;
+    const expiringItems = inventory.filter((item) => item.expiringSoon > 0);
+    if (expiringItems.length === 0) {
       setFeedback("No expired or expiring units to remove.");
       return;
     }
 
-    const updatedInventory = inventory.map((item) => ({
-      ...item,
-      unitsAvailable: Math.max(0, item.unitsAvailable - item.expiringSoon),
-      expiringSoon: 0,
-    }));
-
-    const expiredNote = `Cleared ${expiringUnits} expiring units across blood groups`;
-    let expiredTxn: InventoryTransaction = {
-      id: `TXN-${Math.floor(302 + Math.random() * 600)}`,
-      timestamp: new Date().toLocaleString(),
-      bloodGroup: "O+",
-      type: "Expired Removed",
-      units: expiringUnits,
-      actor: "Lab QA Officer",
-      note: expiredNote,
-    };
-
-    if (bloodBankId) {
-      try {
-        const supabase = getSupabaseClient();
-        const { error } = await supabase.from("blood_inventory").upsert(
-          updatedInventory.map((item) => ({
-            blood_bank_id: bloodBankId,
-            blood_group: item.bloodGroup,
-            units: item.unitsAvailable,
-            expiring_soon: 0,
-            threshold: item.minThreshold,
-            updated_at: new Date().toISOString(),
-          })),
-          { onConflict: "blood_bank_id,blood_group" }
-        );
-        if (error) throw error;
-
-        const { data: txnRow, error: txnError } = await supabase
-          .from("inventory_transactions")
-          .insert({
-            blood_bank_id: bloodBankId,
-            blood_group: "O+",
-            transaction_type: "Expired Removed",
-            units: expiringUnits,
-            actor: "Lab QA Officer",
-            note: expiredNote,
-          })
-          .select("id, created_at")
-          .single();
-
-        if (!txnError && txnRow) {
-          expiredTxn = {
-            ...expiredTxn,
-            id: txnRow.id,
-            timestamp: new Date(txnRow.created_at).toLocaleString(),
-          };
-        }
-      } catch (err) {
-        setFeedback(err instanceof Error ? err.message : "Failed to remove expired units.");
-        return;
-      }
+    if (!bloodBankId) {
+      setFeedback("Blood bank profile is not loaded yet. Please refresh and try again.");
+      return;
     }
 
-    setInventory(updatedInventory);
-    setTransactions((prev) => [expiredTxn, ...prev]);
-    setFeedback(`Removed ${expiringUnits} expiring units from active inventory.`);
+    setIsSavingStock(true);
+    try {
+      const supabase = getSupabaseClient();
+      const removedTxns: InventoryTransaction[] = [];
+      let totalRemoved = 0;
+
+      for (const item of expiringItems) {
+        const refId = `EXP-${Date.now().toString(36).toUpperCase()}-${item.bloodGroup.replace("+", "P").replace("-", "N")}`;
+        const { data: rpcResult, error: rpcError } = await supabase.rpc(
+          "record_inventory_movement",
+          {
+            p_blood_bank_id: bloodBankId,
+            p_blood_group: item.bloodGroup,
+            p_transaction_type: "Expired Removed",
+            p_units: item.expiringSoon,
+            p_reference_id: refId,
+            p_actor: "Lab QA Officer",
+            p_note: `Cleared ${item.expiringSoon} expiring unit(s) of ${item.bloodGroup}`,
+          }
+        );
+        if (rpcError) throw rpcError;
+
+        const res = rpcResult as {
+          transaction_id: string;
+          blood_group: BloodGroup;
+          transaction_type: InventoryTransaction["type"];
+          units: number;
+          quantity_delta: number;
+          balance_after: number;
+          reference_id: string;
+          actor: string;
+          note: string;
+          created_at: string;
+          units_available: number;
+          expiring_soon: number;
+        };
+
+        totalRemoved += res.units;
+        setInventory((prev) =>
+          prev.map((inv) =>
+            inv.bloodGroup === res.blood_group
+              ? {
+                  ...inv,
+                  unitsAvailable: res.units_available,
+                  expiringSoon: res.expiring_soon,
+                  lastRestocked: new Date(res.created_at).toISOString().slice(0, 10),
+                }
+              : inv
+          )
+        );
+        removedTxns.push({
+          id: res.transaction_id,
+          timestamp: new Date(res.created_at).toLocaleString(),
+          bloodGroup: res.blood_group,
+          type: res.transaction_type,
+          units: res.units,
+          quantityDelta: res.quantity_delta,
+          balanceAfter: res.balance_after,
+          referenceId: res.reference_id,
+          actor: res.actor,
+          note: res.note,
+        });
+      }
+
+      if (removedTxns.length > 0) {
+        setTransactions((prev) => [...removedTxns, ...prev]);
+      }
+      setFeedback(`Removed ${totalRemoved} expiring unit(s) from active inventory.`);
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : "Failed to remove expired units.");
+    } finally {
+      setIsSavingStock(false);
+    }
   };
 
   const handleDispatchRequest = async (reqId: string) => {
+    if (dispatchingRequestId) return;
+    if (!bloodBankId) {
+      setFeedback("Blood bank profile is not loaded yet. Please refresh and try again.");
+      return;
+    }
+
+    setDispatchingRequestId(reqId);
     try {
       const supabase = getSupabaseClient();
-      const { error } = await supabase
-        .from("blood_requests")
-        .update({ status: "Dispatched" })
-        .eq("id", reqId);
+      const { data: rpcResult, error } = await supabase.rpc("dispatch_blood_request", {
+        p_request_id: reqId,
+        p_blood_bank_id: bloodBankId,
+        p_actor: "Blood Bank Manager",
+      });
       if (error) throw error;
+
+      const res = rpcResult as {
+        duplicate?: boolean;
+        transaction_id: string;
+        blood_group: BloodGroup;
+        transaction_type: InventoryTransaction["type"];
+        units: number;
+        quantity_delta: number;
+        balance_after: number;
+        reference_id: string;
+        actor: string;
+        note: string;
+        created_at: string;
+        units_available: number;
+        expiring_soon: number;
+      };
+
+      setInventory((prev) =>
+        prev.map((inv) =>
+          inv.bloodGroup === res.blood_group
+            ? {
+                ...inv,
+                unitsAvailable: res.units_available,
+                expiringSoon: res.expiring_soon,
+                lastRestocked: new Date(res.created_at).toISOString().slice(0, 10),
+              }
+            : inv
+        )
+      );
+
+      if (!res.duplicate) {
+        setTransactions((prev) => [
+          {
+            id: res.transaction_id,
+            timestamp: new Date(res.created_at).toLocaleString(),
+            bloodGroup: res.blood_group,
+            type: res.transaction_type,
+            units: res.units,
+            quantityDelta: res.quantity_delta,
+            balanceAfter: res.balance_after,
+            referenceId: res.reference_id,
+            actor: res.actor,
+            note: res.note,
+          },
+          ...prev,
+        ]);
+      }
 
       setRequests((prev) =>
         prev.map((r) => (r.id === reqId ? { ...r, status: "Dispatched" } : r))
       );
-      setFeedback(`Request ${reqId.slice(0, 8).toUpperCase()} marked as Dispatched.`);
+      setFeedback(
+        `Request ${reqId.slice(0, 8).toUpperCase()} dispatched. Deducted ${res.units} unit(s) of ${res.blood_group} (remaining: ${res.units_available} units).`
+      );
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to update request.";
+      const message = err instanceof Error ? err.message : "Failed to dispatch request.";
       setFeedback(message);
+    } finally {
+      setDispatchingRequestId(null);
     }
   };
 
@@ -552,6 +768,23 @@ function BloodBankDashboardContent() {
         </div>
       )}
 
+      {/* Welcome Banner (Overview only) */}
+      {activeTab === "overview" && (
+        <div className="mb-6 flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm sm:flex-row sm:items-center">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#C62828]">
+              Welcome Back
+            </span>
+            <h2 className="mt-1 text-2xl font-bold text-[#1E293B]">
+              {fullBankProfile?.bloodBankName || "Blood Bank Account"}
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Monitor your blood inventory, fulfill incoming hospital requests, and track transactions.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* KPI Cards (Overview only) */}
       {activeTab === "overview" && (
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -610,26 +843,15 @@ function BloodBankDashboardContent() {
       )}
 
       {/* Blood Group-wise Inventory Table & Visual Indicators */}
-      {activeTab === "overview" && (
+      {activeTab === "inventory" && (
       <Card className="mt-6">
-        <CardHeader className="border-b border-slate-100 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <CardHeader className="border-b border-slate-100">
           <div>
             <CardTitle>Blood Group-Wise Inventory</CardTitle>
             <CardDescription>
               Visual stock indicators and quick stock management
             </CardDescription>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setModalMode("update");
-              setUnitsInput("20");
-            }}
-          >
-            <RefreshCw className="h-4 w-4" />
-            Update Stock Level
-          </Button>
         </CardHeader>
         <CardContent className="pt-4">
           <div className="overflow-x-auto">
@@ -639,7 +861,6 @@ function BloodBankDashboardContent() {
                   <th className="py-3 pr-3">Blood Group</th>
                   <th className="py-3 px-3">Available Units</th>
                   <th className="py-3 px-3 w-48">Stock Level</th>
-                  <th className="py-3 px-3">Expiring</th>
                   <th className="py-3 px-3">Status</th>
                   <th className="py-3 pl-3 text-right">Action</th>
                 </tr>
@@ -673,32 +894,44 @@ function BloodBankDashboardContent() {
                           />
                         </div>
                       </td>
-                      <td className="py-3.5 px-3 text-slate-600">
-                        {item.expiringSoon > 0 ? (
-                          <span className="font-semibold text-[#DC2626]">
-                            {item.expiringSoon} units
-                          </span>
-                        ) : (
-                          "0"
-                        )}
-                      </td>
                       <td className="py-3.5 px-3">
                         <Badge variant={getAvailabilityBadgeVariant(status)}>
                           {status}
                         </Badge>
                       </td>
                       <td className="py-3.5 pl-3 text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setSelectedGroup(item.bloodGroup);
-                            setUnitsInput(String(item.unitsAvailable));
-                            setModalMode("update");
-                          }}
-                        >
-                          Edit
-                        </Button>
+                        <div className="inline-flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={isSavingStock}
+                            onClick={() => openStockModal("add", item.bloodGroup, "5")}
+                          >
+                            + Add
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={isSavingStock || item.unitsAvailable === 0}
+                            onClick={() => openStockModal("issue", item.bloodGroup, "1")}
+                          >
+                            − Issue
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={isSavingStock}
+                            onClick={() =>
+                              openStockModal(
+                                "update",
+                                item.bloodGroup,
+                                String(item.unitsAvailable)
+                              )
+                            }
+                          >
+                            Edit
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -749,9 +982,10 @@ function BloodBankDashboardContent() {
                     <Button
                       variant="primary"
                       size="sm"
+                      disabled={dispatchingRequestId === req.id}
                       onClick={() => handleDispatchRequest(req.id)}
                     >
-                      Dispatch
+                      {dispatchingRequestId === req.id ? "Dispatching..." : "Dispatch"}
                       <ArrowUpRight className="h-3.5 w-3.5" />
                     </Button>
                   )}
@@ -787,33 +1021,74 @@ function BloodBankDashboardContent() {
                       </td>
                     </tr>
                   ) : (
-                    transactions.map((txn) => (
-                      <tr key={txn.id}>
-                        <td className="py-3 pr-2">
-                          <p className="text-xs font-medium text-[#1E293B]">{txn.timestamp}</p>
-                          <p className="text-[11px] text-slate-400">{txn.note}</p>
-                        </td>
-                        <td className="py-3 px-2 font-bold text-[#C62828]">
-                          {txn.bloodGroup}
-                        </td>
-                        <td className="py-3 px-2">
-                          <Badge
-                            variant={
-                              txn.type === "Added"
-                                ? "success"
-                                : txn.type === "Expired Removed"
-                                ? "danger"
-                                : "info"
-                            }
-                          >
-                            {txn.type}
-                          </Badge>
-                        </td>
-                        <td className="py-3 pl-2 text-right font-semibold text-[#1E293B]">
-                          {txn.type === "Added" ? `+${txn.units}` : txn.units}
-                        </td>
-                      </tr>
-                    ))
+                    transactions.map((txn) => {
+                      const delta =
+                        txn.quantityDelta !== undefined
+                          ? txn.quantityDelta
+                          : txn.type === "Added"
+                          ? txn.units
+                          : txn.type === "Issued" ||
+                            txn.type === "Dispatched" ||
+                            txn.type === "Expired Removed"
+                          ? -txn.units
+                          : null;
+                      const formattedDelta =
+                        delta === null
+                          ? `${txn.units}`
+                          : delta > 0
+                          ? `+${delta}`
+                          : `${delta}`;
+
+                      return (
+                        <tr key={txn.id}>
+                          <td className="py-3 pr-2">
+                            <p className="text-xs font-medium text-[#1E293B]">
+                              {txn.timestamp}
+                            </p>
+                            <p className="text-[11px] text-slate-400">
+                              {txn.note}
+                              {txn.referenceId ? ` • Ref: ${txn.referenceId}` : ""}
+                            </p>
+                          </td>
+                          <td className="py-3 px-2 font-bold text-[#C62828]">
+                            {txn.bloodGroup}
+                          </td>
+                          <td className="py-3 px-2">
+                            <Badge
+                              variant={
+                                txn.type === "Added"
+                                  ? "success"
+                                  : txn.type === "Expired Removed" ||
+                                    txn.type === "Issued" ||
+                                    txn.type === "Dispatched"
+                                  ? "danger"
+                                  : "info"
+                              }
+                            >
+                              {txn.type}
+                            </Badge>
+                          </td>
+                          <td className="py-3 pl-2 text-right">
+                            <p
+                              className={`font-semibold ${
+                                delta !== null && delta > 0
+                                  ? "text-[#16A34A]"
+                                  : delta !== null && delta < 0
+                                  ? "text-[#DC2626]"
+                                  : "text-[#1E293B]"
+                              }`}
+                            >
+                              {formattedDelta}
+                            </p>
+                            {txn.balanceAfter !== undefined && (
+                              <p className="text-[11px] text-slate-400">
+                                Bal: {txn.balanceAfter}
+                              </p>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -823,106 +1098,155 @@ function BloodBankDashboardContent() {
         )}
       </div>
 
-      {/* Donor Requests (Donations Tab) */}
+      {/* Donor Requests & Verification System (Donations Tab) */}
       {activeTab === "donations" && (
-        <Card className="mt-6">
-          <CardHeader className="border-b border-slate-100">
-            <CardTitle>Donor Requests</CardTitle>
-            <CardDescription>
-              Registered blood donors and real-time availability status ({donors.length} total)
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pt-5">
-            {donors.length === 0 ? (
-              <p className="text-sm text-slate-500">No donor requests found.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-100 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                      <th className="pb-3 pr-4">Donor Name</th>
-                      <th className="pb-3 pr-4">Blood Group</th>
-                      <th className="pb-3 pr-4">Weight</th>
-                      <th className="pb-3 pr-4">City</th>
-                      <th className="pb-3 pr-4">Mobile</th>
-                      <th className="pb-3 text-right">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {donors.map((donor) => (
-                      <tr key={donor.id} className="hover:bg-slate-50/70">
-                        <td className="py-3.5 pr-4 font-semibold text-[#1E293B]">
-                          {donor.fullName}
-                        </td>
-                        <td className="py-3.5 pr-4">
-                          <Badge variant="danger">{donor.bloodGroup}</Badge>
-                        </td>
-                        <td className="py-3.5 pr-4 text-slate-600">
-                          {donor.weight ? `${donor.weight} kg` : "—"}
-                        </td>
-                        <td className="py-3.5 pr-4 text-slate-600">{donor.city}</td>
-                        <td className="py-3.5 pr-4 text-slate-600">{donor.mobile}</td>
-                        <td className="py-3.5 text-right">
-                          <Badge
-                            variant={
-                              donor.availabilityStatus === "available"
-                                ? "success"
-                                : donor.availabilityStatus === "temporarily_unavailable"
-                                ? "warning"
-                                : "danger"
-                            }
-                          >
-                            {donor.availabilityStatus === "available"
-                              ? "Available"
-                              : donor.availabilityStatus === "temporarily_unavailable"
-                              ? "Temporarily Unavailable"
-                              : "Unavailable"}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <DonorVerificationSection
+          bloodBankId={bloodBankId}
+          staffName={fullBankProfile?.authorizedName || fullBankProfile?.bloodBankName || "Blood Bank Officer"}
+          donors={donors}
+          donationRecords={donationRecords}
+          onDonorStatusChanged={(donorId, status, lastDonationDate) => {
+            setDonors((prev) =>
+              prev.map((d) =>
+                d.id === donorId
+                  ? {
+                      ...d,
+                      availabilityStatus: status,
+                      available: status === "available",
+                      lastDonationDate: lastDonationDate ?? d.lastDonationDate,
+                    }
+                  : d
+              )
+            );
+          }}
+          onDonationRecorded={(record) => {
+            setDonationRecords((prev) => [record, ...prev]);
+          }}
+          onInventoryUpdated={({ bloodGroup, unitsAvailable, expiringSoon, createdAt, transaction }) => {
+            setInventory((prev) =>
+              prev.map((inv) =>
+                inv.bloodGroup === bloodGroup
+                  ? {
+                      ...inv,
+                      unitsAvailable,
+                      expiringSoon,
+                      lastRestocked: new Date(createdAt).toISOString().slice(0, 10),
+                    }
+                  : inv
+              )
+            );
+            if (transaction) {
+              setTransactions((prev) => [transaction, ...prev]);
+            }
+          }}
+        />
       )}
 
-      {/* Add / Update Stock Modal */}
+      {/* Add / Issue / Update Stock Modal */}
       <Modal
         isOpen={modalMode !== null}
-        onClose={() => setModalMode(null)}
-        title={modalMode === "add" ? "Add Blood Stock" : "Update Blood Stock"}
-        subtitle="Update blood group inventory (Sample frontend state)"
+        onClose={() => {
+          if (!isSavingStock) {
+            setModalMode(null);
+            setModalError(null);
+          }
+        }}
+        title={
+          modalMode === "add"
+            ? "Add Blood Stock"
+            : modalMode === "issue"
+            ? "Issue Blood Units"
+            : "Update Blood Stock"
+        }
+        subtitle={`Current available balance for ${selectedGroup}: ${
+          inventory.find((i) => i.bloodGroup === selectedGroup)?.unitsAvailable ?? 0
+        } unit(s)`}
       >
         <form onSubmit={handleSaveStock} className="space-y-4">
+          {modalError && <Alert variant="danger" description={modalError} />}
           <Select
             label="Blood Group"
             value={selectedGroup}
-            onChange={(e) => setSelectedGroup(e.target.value as BloodGroup)}
-            options={BLOOD_GROUPS.map((bg) => ({ label: bg, value: bg }))}
+            disabled={isSavingStock}
+            onChange={(e) => {
+              const nextGroup = e.target.value as BloodGroup;
+              setSelectedGroup(nextGroup);
+              setModalError(null);
+              if (modalMode === "update") {
+                const existing = inventory.find((i) => i.bloodGroup === nextGroup);
+                setUnitsInput(String(existing?.unitsAvailable ?? 0));
+              }
+            }}
+            options={BLOOD_GROUPS.map((bg) => {
+              const count = inventory.find((i) => i.bloodGroup === bg)?.unitsAvailable ?? 0;
+              return { label: `${bg} (${count} available)`, value: bg };
+            })}
           />
           <Input
-            label={modalMode === "add" ? "Units to Add" : "New Total Units"}
+            label={
+              modalMode === "add"
+                ? "Units to Add"
+                : modalMode === "issue"
+                ? "Units to Issue"
+                : "New Total Units"
+            }
             type="number"
-            min={0}
+            min={modalMode === "update" ? 0 : 1}
+            max={
+              modalMode === "issue"
+                ? Math.max(
+                    0,
+                    inventory.find((i) => i.bloodGroup === selectedGroup)?.unitsAvailable ?? 0
+                  )
+                : undefined
+            }
+            step={1}
+            disabled={isSavingStock}
             value={unitsInput}
-            onChange={(e) => setUnitsInput(e.target.value)}
+            onChange={(e) => {
+              setUnitsInput(e.target.value);
+              setModalError(null);
+            }}
             required
           />
           <Input
-            label="Transaction Note"
-            placeholder="e.g., Voluntary blood drive batch #22"
+            label="Transaction Note / Reference"
+            placeholder={
+              modalMode === "add"
+                ? "e.g., Voluntary blood drive batch #22"
+                : modalMode === "issue"
+                ? "e.g., Issued to City Hospital ER"
+                : "e.g., Physical stock reconciliation"
+            }
+            disabled={isSavingStock}
             value={noteInput}
             onChange={(e) => setNoteInput(e.target.value)}
           />
+          {modalRefId && (
+            <p className="text-[11px] text-slate-400">
+              Transaction Reference: <span className="font-mono font-medium">{modalRefId}</span>
+            </p>
+          )}
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={() => setModalMode(null)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSavingStock}
+              onClick={() => {
+                setModalMode(null);
+                setModalError(null);
+              }}
+            >
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
-              Save Inventory
+            <Button type="submit" variant="primary" disabled={isSavingStock}>
+              {isSavingStock
+                ? "Saving..."
+                : modalMode === "add"
+                ? "Add Stock"
+                : modalMode === "issue"
+                ? "Issue Units"
+                : "Save Inventory"}
             </Button>
           </div>
         </form>

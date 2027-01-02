@@ -31,6 +31,7 @@ import {
   HospitalProfileSection,
 } from "@/components/hospital/HospitalProfileSection";
 import { NotificationSettingsSection } from "@/components/hospital/NotificationSettingsSection";
+import { HospitalBloodInventorySection } from "@/components/hospital/HospitalBloodInventorySection";
 
 interface HospitalDashboardProfile {
   hospitalId: string | null;
@@ -281,7 +282,9 @@ function HospitalDashboardContent() {
   };
 
   const pageTitle =
-    activeTab === "donors"
+    activeTab === "inventory"
+      ? "Blood Inventory"
+      : activeTab === "donors"
       ? "Registered Donors"
       : activeTab === "requests"
         ? "Request to Blood"
@@ -293,7 +296,9 @@ function HospitalDashboardContent() {
               ? "Find Blood"
               : "Hospital Dashboard";
   const pageSubtitle =
-    activeTab === "donors"
+    activeTab === "inventory"
+      ? "View real-time blood group-wise stock across registered blood banks"
+      : activeTab === "donors"
       ? "View eligible blood donors registered with your hospital network"
       : activeTab === "requests"
         ? "Track and manage your hospital blood requests"
@@ -446,6 +451,8 @@ function HospitalDashboardContent() {
             <NotificationSettingsSection hospitalId={fullHospitalProfile?.hospitalId ?? null} />
           )}
         </div>
+      ) : activeTab === "inventory" ? (
+        <HospitalBloodInventorySection />
       ) : activeTab === "find-blood" ? (
         <Card>
           <CardHeader className="border-b border-slate-100">
